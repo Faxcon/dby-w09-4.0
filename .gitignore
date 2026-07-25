@@ -1,6 +1,5 @@
 # Firmware binari
 drivers/fw-api/
-fw-api/
 qca-cmn/
 
 # Build artifacts

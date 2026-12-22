@@ -8018,7 +8018,8 @@ static int msm_aux_codec_init(struct snd_soc_component *component)
 	void *mbhc_calibration;
 	struct snd_info_entry *entry;
 	struct snd_card *card = component->card->snd_card;
-	struct msm_asoc_mach_data *pdata;
+	struct msm_asoc_mach_data *pdata =
+		snd_soc_card_get_drvdata(component->card);
 
 	if (pdata->wcd_disabled) {
 		dev_info(component->dev, "%s: codec is disable\n",
@@ -8035,7 +8036,6 @@ static int msm_aux_codec_init(struct snd_soc_component *component)
 	snd_soc_dapm_ignore_suspend(dapm, "AMIC4");
 	snd_soc_dapm_sync(dapm);
 
-	pdata = snd_soc_card_get_drvdata(component->card);
 	if (!pdata->codec_root) {
 		entry = snd_info_create_subdir(card->module, "codecs",
 						 card->proc_root);

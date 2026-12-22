@@ -2356,7 +2356,8 @@ static void msm_geni_serial_shutdown(struct uart_port *uport)
 			msm_port->ioctl_count = 0;
 		}
 
-		flush_workqueue(msm_port->qwork);
+		if (msm_port->qwork)
+			flush_workqueue(msm_port->qwork);
 		ret = pm_runtime_put_sync_suspend(uport->dev);
 		if (ret) {
 			IPC_LOG_MSG(msm_port->ipc_log_pwr,

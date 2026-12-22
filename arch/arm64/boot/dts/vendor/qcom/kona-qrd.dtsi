@@ -13,7 +13,7 @@
 };
 
 &soc {
-    huawei_charger: qcom,huawei_charger{
+    huawei_charger_qrd: qcom,huawei_charger{
         compatible = "huawei,charger";
         status = "okay";
     };

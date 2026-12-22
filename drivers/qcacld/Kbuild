@@ -11,13 +11,13 @@ ifeq ($(KERNEL_BUILD), y)
 	MODNAME := wlan
 	WLAN_ROOT := drivers/qcacld
 	WLAN_COMMON_ROOT := ../qca-wifi-host-cmn
-	WLAN_COMMON_INC := qca-cmn
+	WLAN_COMMON_INC := $(abspath $(srctree))/drivers/qca-wifi-host-cmn
 	WLAN_FW_API := fw-api
 	WLAN_PROFILE := default
 endif
 
 WLAN_COMMON_ROOT ?= ../qca-wifi-host-cmn
-WLAN_COMMON_INC ?= qca-cmn
+WLAN_COMMON_INC ?= $(abspath $(srctree))/drivers/qca-wifi-host-cmn
 WLAN_FW_API ?= fw-api
 WLAN_PROFILE ?= default
 CONFIG_QCA_CLD_WLAN_PROFILE ?= $(WLAN_PROFILE)

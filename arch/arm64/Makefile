@@ -185,7 +185,7 @@ zinstall install:
 PHONY += dtbs dtbs_install
 
 ifeq ($(CONFIG_LCD_KIT_DRIVER),y)
-dtbs: prepare scripts lcd_kit
+dtbs: prepare scripts
 	$(Q)$(MAKE) $(build)=$(boot)/dts
 else
 dtbs: prepare scripts

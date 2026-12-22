@@ -1446,7 +1446,7 @@ lcd_kit: FORCE
 
 endif
 ifeq ($(CONFIG_LCD_KIT_DRIVER),y)
-dtbs: prepare scripts lcd_kit
+#dtbs: prepare scripts lcd_kit
 endif
 ifneq ($(filter dtbs_check, $(MAKECMDGOALS)),)
 dtbs: dt_binding_check

@@ -1364,6 +1364,7 @@ enum cp_reason_type {
 	CP_FASTBOOT_MODE,
 	CP_SPEC_LOG_NUM,
 	CP_RECOVER_DIR,
+	CP_XATTR_DIR,		/* unused here, needed by trace/events/f2fs.h */
 };
 
 enum iostat_type {

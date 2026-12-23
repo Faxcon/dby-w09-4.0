@@ -3855,7 +3855,7 @@ static int tcp_ack(struct sock *sk, const struct sk_buff *skb, int flag)
 				      &rexmit);
 	}
 #ifdef CONFIG_HW_NETWORK_QOE
-	update_dupack_num(sk, is_dupack, NF_INET_TCP_DUPACK_IN_HOOK);
+	update_dupack_num(sk, num_dupack > 0, NF_INET_TCP_DUPACK_IN_HOOK);
 #endif
 
 	/* If needed, reset TLP/RTO timer when RACK doesn't set. */

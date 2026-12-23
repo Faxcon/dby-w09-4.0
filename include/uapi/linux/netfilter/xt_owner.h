@@ -5,10 +5,12 @@
 #include <linux/types.h>
 
 enum {
-	XT_OWNER_UID    = 1 << 0,
-	XT_OWNER_GID    = 1 << 1,
-	XT_OWNER_SOCKET = 1 << 2,
-	XT_OWNER_PID    = 1 << 3,
+	XT_OWNER_UID          = 1 << 0,
+	XT_OWNER_GID          = 1 << 1,
+	XT_OWNER_SOCKET       = 1 << 2,
+	XT_OWNER_SUPPL_GROUPS = 1 << 3,
+	/* Huawei used bit 3 before upstream took it for SUPPL_GROUPS */
+	XT_OWNER_PID          = 1 << 4,
 };
 
 struct xt_owner_match_info {

@@ -48,9 +48,10 @@ static int spk_ttyio_ldisc_open(struct tty_struct *tty)
 	struct spk_ldisc_data *ldisc_data;
 
 	if (tty != speakup_tty)
-	    /* Somebody tried to use this line discipline outside speakup */
-	    return -ENODEV;
-	if (!tty->ops->write)
+		/* Somebody tried to use this line discipline outside speakup */
+		return -ENODEV;
+
+	if (tty->ops->write == NULL)
 		return -EOPNOTSUPP;
 
 	ldisc_data = kmalloc(sizeof(*ldisc_data), GFP_KERNEL);
@@ -87,7 +88,7 @@ static int spk_ttyio_receive_buf2(struct tty_struct *tty,
 	}
 
 	if (!ldisc_data->buf_free)
-		/* ttyio_in will tty_schedule_flip */
+		/* ttyio_in will tty_flip_buffer_push */
 		return 0;
 
 	/* Make sure the consumer has read buf before we have seen
@@ -198,7 +199,6 @@ static int spk_ttyio_initialise_ldisc(struct spk_synth *synth)
 	tty_unlock(tty);
 
 	tty_kclose(tty);
-
 
 	return ret;
 }
@@ -322,7 +322,7 @@ static unsigned char ttyio_in(int timeout)
 	mb();
 	ldisc_data->buf_free = true;
 	/* Let TTY push more characters */
-	tty_schedule_flip(speakup_tty->port);
+	tty_flip_buffer_push(speakup_tty->port);
 
 	return rv;
 }

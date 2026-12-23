@@ -699,7 +699,7 @@ struct page *get_signal_page(void)
 
 	/* Poison the entire page */
 	memset32(addr, __opcode_to_mem_arm(0xe7fddef1),
-		PAGE_SIZE / sizeof(u32));
+		 PAGE_SIZE / sizeof(u32));
 
 	/* Give the signal return code some randomness */
 	offset = 0x200 + (get_random_int() & 0x7fc);

@@ -668,7 +668,7 @@ static ssize_t acc_read(struct file *fp, char __user *buf,
 	data_length = count;
 	data_length += dev->ep_out->maxpacket - 1;
 	data_length -= data_length % dev->ep_out->maxpacket;
-	len = ALIGN(count, dev->ep_out->maxpacket);
+
 	if (dev->rx_done) {
 		// last req cancelled. try to get it.
 		req = dev->rx_req[0];
@@ -678,7 +678,7 @@ static ssize_t acc_read(struct file *fp, char __user *buf,
 requeue_req:
 	/* queue a request */
 	req = dev->rx_req[0];
-	req->length = len;
+	req->length = data_length;
 	dev->rx_done = 0;
 	ret = usb_ep_queue(dev->ep_out, req, GFP_KERNEL);
 	if (ret < 0) {
@@ -936,12 +936,6 @@ int acc_ctrlrequest(struct usb_composite_dev *cdev,
 	 */
 	if (!dev)
 		return -ENODEV;
-/*
-	printk(KERN_INFO "acc_ctrlrequest "
-			"%02x.%02x v%04x i%04x l%u\n",
-			b_requestType, b_request,
-			w_value, w_index, w_length);
-*/
 
 	if (b_requestType == (USB_DIR_OUT | USB_TYPE_VENDOR)) {
 		if (b_request == ACCESSORY_START) {
@@ -1161,6 +1155,7 @@ acc_function_unbind(struct usb_configuration *c, struct usb_function *f)
 		acc_request_free(dev->rx_req[i], dev->ep_out);
 		dev->rx_req[i] = NULL;
 	}
+
 	acc_hid_unbind(dev);
 }
 
@@ -1268,6 +1263,7 @@ static void acc_hid_work(struct work_struct *data)
 			hid_destroy_device(hid->hid);
 		acc_hid_delete(hid);
 	}
+
 	put_acc_dev(dev);
 }
 
@@ -1353,12 +1349,12 @@ static int acc_setup(void)
 		ret = -EBUSY;
 		goto err_free_dev;
 	}
+
 	ret = misc_register(&acc_device);
 	if (ret)
 		goto err_zap_ptr;
 
 	kref_init(&ref->kref);
-	/* _acc_dev must be set before calling usb_gadget_register_driver */
 	return 0;
 
 err_zap_ptr:

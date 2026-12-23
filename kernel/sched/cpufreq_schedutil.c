@@ -403,7 +403,7 @@ unsigned long schedutil_cpu_util(int cpu, unsigned long util_cfs,
 	unsigned long dl_util, util, irq;
 	struct rq *rq = cpu_rq(cpu);
 
-	if (sched_feat(SUGOV_RT_MAX_FREQ) && !IS_BUILTIN(CONFIG_UCLAMP_TASK) &&
+	if (sched_feat(SUGOV_RT_MAX_FREQ) && !uclamp_is_used() &&
 	    type == FREQUENCY_UTIL && rt_rq_is_runnable(&rq->rt)) {
 		return max;
 	}
@@ -1354,6 +1354,11 @@ static void sugov_tunables_save(struct cpufreq_policy *policy,
 }
 #endif
 
+/*
+ * Upstream frees the tunables from the kobject release callback. Huawei's
+ * CONFIG_HW_CPUFREQ_GOVERNOR_BACKUP keeps them after gov_attr_set_put() and
+ * frees them on the next init, so a release callback would free them twice.
+ */
 static void sugov_tunables_free(struct sugov_tunables *tunables)
 {
 	if (!have_governor_per_policy())

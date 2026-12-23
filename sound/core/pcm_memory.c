@@ -193,7 +193,7 @@ static void snd_pcm_lib_preallocate_proc_write(struct snd_info_entry *entry,
 	} else {
 		buffer->error = -EINVAL;
 	}
-unlock:
+ unlock:
 	mutex_unlock(&substream->pcm->open_mutex);
 }
 

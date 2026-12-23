@@ -231,6 +231,7 @@ static void sunkbd_set_leds_beeps(struct sunkbd *sunkbd)
 		SUNKBD_CMD_BELLOFF - !!test_bit(SND_BELL, sunkbd->dev->snd));
 }
 
+
 /*
  * sunkbd_reinit() wait for the keyboard reset to complete and restores state
  * of leds and beeps.
@@ -246,7 +247,8 @@ static void sunkbd_reinit(struct work_struct *work)
 	 * happen once and we will be woken up for it.
 	 */
 	wait_event_interruptible_timeout(sunkbd->wait,
-		sunkbd->reset >= 0 || !sunkbd->enabled, HZ);
+					 sunkbd->reset >= 0 || !sunkbd->enabled,
+					 HZ);
 
 	if (sunkbd->reset >= 0 && sunkbd->enabled)
 		sunkbd_set_leds_beeps(sunkbd);

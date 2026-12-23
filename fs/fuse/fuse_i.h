@@ -333,8 +333,7 @@ struct fuse_req {
 	/** refcount */
 	refcount_t count;
 
-	/** copy user pages instead of refering when writing */
-	 bool user_pages;
+	bool user_pages;
 
 	/** Unique ID for the interrupt request */
 	u64 intr_unique;
@@ -745,7 +744,6 @@ static inline u64 get_node_id(struct inode *inode)
 
 static inline void fuse_make_bad(struct inode *inode)
 {
-	remove_inode_hash(inode);
 	set_bit(FUSE_I_BAD, &get_fuse_inode(inode)->state);
 }
 

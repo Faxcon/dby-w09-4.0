@@ -745,7 +745,7 @@ static int llcp_sock_connect(struct socket *sock, struct sockaddr *_addr,
 					  GFP_KERNEL);
 	if (!llcp_sock->service_name) {
 		ret = -ENOMEM;
-		goto sock_llcp_release;
+		goto sock_unlink;
 	}
 	nfc_llcp_sock_link(&local->connecting_sockets, sk);
 

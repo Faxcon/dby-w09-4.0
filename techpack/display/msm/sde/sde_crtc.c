@@ -6127,10 +6127,187 @@ static void sde_crtc_early_unregister(struct drm_crtc *crtc)
 	_sde_crtc_destroy_debugfs(crtc);
 }
 
+/*
+ * A pipe fetches at most one pixel per core clock cycle. If the mode needs
+ * more than that, a full screen image must be split between two pipes.
+ * Atomic clients do this themselves. Clients of the legacy interface (minui in
+ * recovery and charger mode) can not, so do it for them.
+ *
+ * Returns the plane for the right half, or NULL if no split is needed.
+ */
+static struct drm_plane *_sde_crtc_get_split_plane(struct drm_crtc *crtc,
+		const struct drm_display_mode *mode)
+{
+	struct sde_kms *sde_kms = _sde_crtc_get_kms(crtc);
+	struct drm_plane *plane;
+
+	if (!sde_kms || !crtc->primary || !mode)
+		return NULL;
+	if ((u64)mode->clock * 1000 <= sde_kms->perf.max_core_clk_rate)
+		return NULL;
+
+	drm_for_each_plane(plane, crtc->dev) {
+		/* in a shared stage the left plane must have the lower id */
+		if (plane->base.id <= crtc->primary->base.id ||
+				plane->type == DRM_PLANE_TYPE_CURSOR ||
+				is_sde_plane_virtual(plane) ||
+				!(plane->possible_crtcs & drm_crtc_mask(crtc)))
+			continue;
+		return plane;
+	}
+	return NULL;
+}
+
+static int _sde_crtc_set_half(struct drm_atomic_state *state,
+		struct drm_crtc *crtc, struct drm_plane *plane,
+		struct drm_framebuffer *fb, u32 x, u32 w, u32 h)
+{
+	struct drm_plane_state *pstate = drm_atomic_get_plane_state(state,
+			plane);
+	int ret;
+
+	if (IS_ERR(pstate))
+		return PTR_ERR(pstate);
+	if (pstate->crtc && pstate->crtc != crtc)
+		return -EBUSY;
+
+	ret = drm_atomic_set_crtc_for_plane(pstate, crtc);
+	if (ret)
+		return ret;
+	drm_atomic_set_fb_for_plane(pstate, fb);
+	pstate->crtc_x = x;
+	pstate->crtc_y = 0;
+	pstate->crtc_w = w;
+	pstate->crtc_h = h;
+	pstate->src_x = x << 16;
+	pstate->src_y = 0;
+	pstate->src_w = w << 16;
+	pstate->src_h = h << 16;
+	return 0;
+}
+
+static int _sde_crtc_flip_split(struct drm_crtc *crtc,
+		struct drm_plane *right, struct drm_framebuffer *fb,
+		struct drm_pending_vblank_event *event, uint32_t flags,
+		struct drm_modeset_acquire_ctx *ctx)
+{
+	struct drm_atomic_state *state;
+	struct drm_crtc_state *crtc_state;
+	u32 w, h, left_w;
+	int ret;
+
+	state = drm_atomic_state_alloc(crtc->dev);
+	if (!state)
+		return -ENOMEM;
+	state->acquire_ctx = ctx;
+
+	crtc_state = drm_atomic_get_crtc_state(state, crtc);
+	if (IS_ERR(crtc_state)) {
+		ret = PTR_ERR(crtc_state);
+		goto out;
+	}
+	if (!crtc_state->active) {
+		ret = -EINVAL;
+		goto out;
+	}
+	crtc_state->event = event;
+	crtc_state->pageflip_flags = flags;
+
+	w = crtc_state->mode.hdisplay;
+	h = crtc_state->mode.vdisplay;
+	left_w = w / 2;
+	ret = _sde_crtc_set_half(state, crtc, crtc->primary, fb, 0, left_w, h);
+	if (!ret)
+		ret = _sde_crtc_set_half(state, crtc, right, fb, left_w,
+				w - left_w, h);
+	if (ret)
+		goto out;
+
+	state->allow_modeset = false;
+	/* without an event the caller expects the frame to be on screen */
+	ret = event ? drm_atomic_nonblocking_commit(state) :
+			drm_atomic_commit(state);
+out:
+	drm_atomic_state_put(state);
+	return ret;
+}
+
+static int _sde_crtc_release_plane(struct drm_crtc *crtc,
+		struct drm_plane *plane, struct drm_modeset_acquire_ctx *ctx)
+{
+	struct drm_atomic_state *state;
+	struct drm_plane_state *pstate;
+	int ret;
+
+	state = drm_atomic_state_alloc(crtc->dev);
+	if (!state)
+		return -ENOMEM;
+	state->acquire_ctx = ctx;
+
+	pstate = drm_atomic_get_plane_state(state, plane);
+	if (IS_ERR(pstate)) {
+		ret = PTR_ERR(pstate);
+		goto out;
+	}
+	ret = drm_atomic_set_crtc_for_plane(pstate, NULL);
+	if (ret)
+		goto out;
+	drm_atomic_set_fb_for_plane(pstate, NULL);
+	ret = drm_atomic_commit(state);
+out:
+	drm_atomic_state_put(state);
+	return ret;
+}
+
+static int sde_crtc_set_config(struct drm_mode_set *set,
+		struct drm_modeset_acquire_ctx *ctx)
+{
+	struct drm_crtc *crtc = set->crtc;
+	struct drm_plane *right;
+	int ret;
+
+	/* give back the right half before the screen changes or turns off */
+	right = _sde_crtc_get_split_plane(crtc, &crtc->mode);
+	if (right && right->state && right->state->crtc == crtc) {
+		ret = _sde_crtc_release_plane(crtc, right, ctx);
+		if (ret)
+			return ret;
+	}
+
+	ret = drm_atomic_helper_set_config(set, ctx);
+	if (ret || !set->mode || !set->fb || set->x || set->y)
+		return ret;
+
+	right = _sde_crtc_get_split_plane(crtc, set->mode);
+	if (!right)
+		return 0;
+
+	ret = _sde_crtc_flip_split(crtc, right, set->fb, NULL, 0, ctx);
+	if (ret == -EDEADLK)
+		return ret;
+	if (ret)
+		SDE_ERROR("crtc%d: split failed, %d\n", crtc->base.id, ret);
+	return 0;
+}
+
+static int sde_crtc_page_flip(struct drm_crtc *crtc,
+		struct drm_framebuffer *fb,
+		struct drm_pending_vblank_event *event, uint32_t flags,
+		struct drm_modeset_acquire_ctx *ctx)
+{
+	struct drm_plane *right = _sde_crtc_get_split_plane(crtc, &crtc->mode);
+
+	/* only if set_config has split the screen; both halves must agree */
+	if (right && right->state && right->state->crtc == crtc)
+		return _sde_crtc_flip_split(crtc, right, fb, event, flags, ctx);
+
+	return drm_atomic_helper_page_flip(crtc, fb, event, flags, ctx);
+}
+
 static const struct drm_crtc_funcs sde_crtc_funcs = {
-	.set_config = drm_atomic_helper_set_config,
+	.set_config = sde_crtc_set_config,
 	.destroy = sde_crtc_destroy,
-	.page_flip = drm_atomic_helper_page_flip,
+	.page_flip = sde_crtc_page_flip,
 	.atomic_set_property = sde_crtc_atomic_set_property,
 	.atomic_get_property = sde_crtc_atomic_get_property,
 	.reset = sde_crtc_reset,

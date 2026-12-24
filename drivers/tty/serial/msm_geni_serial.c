@@ -3606,6 +3606,18 @@ static int msm_geni_serial_probe(struct platform_device *pdev)
 		spin_lock_init(&dev_port->rx_lock);
 
 	/*
+	 * The command line did not select this console port, so it works like
+	 * the other ports. Without runtime PM, the first open would turn on its
+	 * clocks and bus vote for good.
+	 */
+	if (is_console && !uart_console(uport)) {
+		pm_runtime_set_suspended(&pdev->dev);
+		pm_runtime_set_autosuspend_delay(&pdev->dev, 150);
+		pm_runtime_use_autosuspend(&pdev->dev);
+		pm_runtime_enable(&pdev->dev);
+	}
+
+	/*
 	 * Earlyconsole to kernel console will switch happen after
 	 * uart_add_one_port. Hence marking is_earlycon to false here.
 	 */

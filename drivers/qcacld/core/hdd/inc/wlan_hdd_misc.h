@@ -43,7 +43,8 @@
 
 #ifdef MSM_PLATFORM
 #ifdef CONFIG_HUAWEI_WIFI
-#define WLAN_INI_FILE              "../../vendor/etc/wifi/WCNSS_qcom_cfg.ini"
+/* The firmware loader refuses ".." and searches /vendor/etc/wifi */
+#define WLAN_INI_FILE              "WCNSS_qcom_cfg.ini"
 #else
 #define WLAN_INI_FILE              "wlan/qca_cld/" PREFIX "WCNSS_qcom_cfg.ini"
 #endif /* CONFIG_HUAWEI_WIFI */

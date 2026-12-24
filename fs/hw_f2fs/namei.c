@@ -823,7 +823,7 @@ static struct dentry *f2fs_lookup(struct inode *dir, struct dentry *dentry,
 #else
 	err = f2fs_prepare_lookup(dir, dentry, &fname);
 #if ((LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)) ||\
-		(LINUX_VERSION_CODE == KERNEL_VERSION(4, 19, 157)))
+		(LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 157)))
 	generic_set_encrypted_ci_d_ops(dir, dentry);
 #endif
 	if (err == -ENOENT)

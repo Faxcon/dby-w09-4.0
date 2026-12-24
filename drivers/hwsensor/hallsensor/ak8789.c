@@ -12,6 +12,7 @@
 #include <linux/fs.h>
 #include <linux/interrupt.h>
 #include <linux/gpio.h>
+#include <linux/input.h>
 #include <linux/platform_device.h>
 #include <linux/kernel.h>
 #include <linux/types.h>
@@ -56,6 +57,9 @@
 /* hall pole */
 #define SINGLE_N_POLE 0x01
 #define SINGLE_S_POLE 0x02
+
+/* hall_0 sees the magnet of the cover, hall_1 the keyboard, hall_2 the pen */
+#define HALL_COVER_VALUE 0x01
 
 enum ext_data_comp_t {
 	EXT_DEFAULT,      // use default
@@ -132,6 +136,7 @@ struct hall_dev {
 #endif
 };
 
+static struct input_dev *hall_cover_input;
 static atomic_t hall_enable_status = ATOMIC_INIT(0);
 static atomic_t ext_hall_enable_status = ATOMIC_INIT(0);
 static atomic_t irq_no_at = ATOMIC_INIT(0);
@@ -393,11 +398,40 @@ static const struct attribute_group ak8789_attr_group = {
 	.attrs = ak8789_attributes,
 };
 
+static void hall_cover_report(unsigned int value)
+{
+	if (!hall_cover_input)
+		return;
+
+	input_report_switch(hall_cover_input, SW_LID,
+			    !!(value & HALL_COVER_VALUE));
+	input_sync(hall_cover_input);
+}
+
+static void hall_cover_register(struct device *dev)
+{
+	struct input_dev *input = devm_input_allocate_device(dev);
+
+	if (!input)
+		return;
+
+	input->name = "hall_cover";
+	input->id.bustype = BUS_HOST;
+	input_set_capability(input, EV_SW, SW_LID);
+	if (input_register_device(input)) {
+		AK8789_ERRMSG("cover input register error\n");
+		return;
+	}
+
+	hall_cover_input = input;
+}
+
 static void hall_work_func(struct work_struct *work)
 {
 	int value;
 
 	value = query_hall_event();
+	hall_cover_report((unsigned int)value);
 	if (atomic_read(&hall_enable_status))
 		hall_report_value(value);
 
@@ -807,6 +841,7 @@ static int hall_probe(struct platform_device *pdev)
 		return err;
 	}
 #endif
+	hall_cover_register(&pdev->dev);
 	hw_hall_dev.hall_wq = create_singlethread_workqueue("hall_wq");
 	if (IS_ERR_OR_NULL(hw_hall_dev.hall_wq)) {
 		err = PTR_ERR(hw_hall_dev.hall_wq);
@@ -821,6 +856,9 @@ static int hall_probe(struct platform_device *pdev)
 		AK8789_ERRMSG("hall gpio and irq setup error %d\n", err);
 		goto irq_setup_fail;
 	}
+
+	/* the interrupts only tell about changes, so report the first state */
+	hall_cover_report(query_hall_event());
 
 	atomic_set(&hall_enable_status, AK8789_DISABLE);
 	atomic_set(&ext_hall_enable_status, AK8789_DISABLE);

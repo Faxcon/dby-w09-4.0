@@ -729,7 +729,7 @@ static void pogopin_detect_acc_info_work(struct work_struct *work)
 	hw_pogopin_sw_report_acc_info(g_hw_pogopin_sw_kb_acc_info, di->hw_pogopin_sw_type);
 	mb();
 	hw_pogopin_sw_ldisc_data->buf_free = true;
-	tty_schedule_flip(di->hw_pogopin_sw_tty->port);
+	tty_flip_buffer_push(di->hw_pogopin_sw_tty->port);
 	hw_pogopin_sw_event_notify(HW_POGOPIN_SW_UART_STATUS_OK);
 }
 

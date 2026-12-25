@@ -184,6 +184,18 @@ config INPUT_QPNP_POWER_ON
 	  reporting the change in status of the KPDPWR_N line (connected to the
 	  power-key) as well as reset features.
 
+config INPUT_QPNP_POWER_ON_OFFLINE_CHARGING
+	bool "Enter Android's charger mode when a cable turned the device on"
+	depends on INPUT_QPNP_POWER_ON=y
+	help
+	  Say Y if the bootloader never passes androidboot.mode=charger, so
+	  that plugging in a cable while the device is off starts Android.
+	  The kernel then adds the option itself if the power-on reason of the
+	  PMIC says that a cable, and not the power key or a reset, turned the
+	  device on.
+
+	  If unsure, say N.
+
 config INPUT_QTI_HAPTICS
 	tristate "Haptics support for QTI PMIC"
 	depends on MFD_SPMI_PMIC

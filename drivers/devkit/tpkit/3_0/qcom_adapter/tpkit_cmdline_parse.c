@@ -69,6 +69,12 @@ static int __init early_parse_pdcharge_cmdline(char *p)
 
 early_param("androidboot.mode", early_parse_pdcharge_cmdline);
 
+/* for a charger mode that the kernel chose after early_param() */
+void set_pd_charge_flag(void)
+{
+	pd_charge_flag = true;
+}
+
 unsigned int get_pd_charge_flag(void)
 {
 	return pd_charge_flag;

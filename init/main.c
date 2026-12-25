@@ -371,6 +371,29 @@ static inline void setup_nr_cpu_ids(void) { }
 static inline void smp_prepare_cpus(unsigned int maxcpus) { }
 #endif
 
+/* Room for the options that built-in drivers add, see below */
+#define SAVED_COMMAND_LINE_ROOM	64
+
+static size_t saved_command_line_size __initdata;
+
+/*
+ * Add an option to the command line that user space reads from /proc/cmdline.
+ * Only for built-in code that runs from an initcall: the initcalls run one
+ * after the other, and there is no user space yet. early_param() handlers are
+ * done by then and do not see the option.
+ */
+int __init append_saved_command_line(const char *option)
+{
+	size_t len = strlen(saved_command_line);
+
+	if (len + 1 + strlen(option) + 1 > saved_command_line_size)
+		return -ENOSPC;
+
+	saved_command_line[len] = ' ';
+	strcpy(saved_command_line + len + 1, option);
+	return 0;
+}
+
 /*
  * We need to store the untouched command line for future reference.
  * We also need to store the touched command line since the parameter
@@ -379,10 +402,16 @@ static inline void smp_prepare_cpus(unsigned int maxcpus) { }
  */
 static void __init setup_command_line(char *command_line)
 {
-	saved_command_line =
-		memblock_virt_alloc(strlen(boot_command_line) + 1, 0);
-	initcall_command_line =
-		memblock_virt_alloc(strlen(boot_command_line) + 1, 0);
+	/*
+	 * do_initcall_level() copies saved_command_line to
+	 * initcall_command_line, so both need the room for
+	 * append_saved_command_line().
+	 */
+	size_t len = strlen(boot_command_line) + 1 + SAVED_COMMAND_LINE_ROOM;
+
+	saved_command_line = memblock_virt_alloc(len, 0);
+	initcall_command_line = memblock_virt_alloc(len, 0);
+	saved_command_line_size = len;
 	static_command_line = memblock_virt_alloc(strlen(command_line) + 1, 0);
 	strcpy(saved_command_line, boot_command_line);
 	strcpy(static_command_line, command_line);

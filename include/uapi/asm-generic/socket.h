@@ -115,4 +115,6 @@
 #define SO_XENGINE_BINDTODEVICE			102
 #endif
 
+#define SO_BINDTOIFINDEX	62
+
 #endif /* __ASM_GENERIC_SOCKET_H */

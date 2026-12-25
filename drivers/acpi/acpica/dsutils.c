@@ -672,6 +672,8 @@ acpi_ds_create_operands(struct acpi_walk_state *walk_state,
         u32 prev_num_operands = walk_state->num_operands;
         u32 new_num_operands;
 	u32 index = walk_state->num_operands;
+	u32 prev_num_operands = walk_state->num_operands;
+	u32 new_num_operands;
 	u32 i;
 
 	ACPI_FUNCTION_TRACE_PTR(ds_create_operands, first_arg);
@@ -700,7 +702,7 @@ acpi_ds_create_operands(struct acpi_walk_state *walk_state,
 
 	/* Create the interpreter arguments, in reverse order */
 
-        new_num_operands = index;
+	new_num_operands = index;
 	index--;
 	for (i = 0; i < arg_count; i++) {
 		arg = arguments[index];

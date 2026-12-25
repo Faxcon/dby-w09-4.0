@@ -98,7 +98,7 @@ int f2fs_init_casefolded_name(const struct inode *dir,
 		if ((int)fname->cf_name.len <= 0) {
 			kfree(fname->cf_name.name);
 			fname->cf_name.name = NULL;
-			if (sb_has_enc_strict_mode(dir->i_sb))
+			if (sb_has_strict_encoding(dir->i_sb))
 				return -EINVAL;
 			/* fall back to treating name as opaque byte sequence */
 		}
@@ -121,7 +121,7 @@ static int __f2fs_setup_filename(const struct inode *dir,
 	fname->crypto_buf = crypt_name->crypto_buf;
 #endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 157))
-	if (crypt_name->is_ciphertext_name) {
+	if (crypt_name->is_nokey_name) {
 #else
 	if (IS_ENCRYPTED(dir) && !crypt_name->disk_name.name) {
 #endif
@@ -260,7 +260,7 @@ static bool f2fs_match_ci_name(const struct inode *dir, const struct qstr *name,
 		 * In strict mode, ignore invalid names.  In non-strict mode,
 +		 * fall back to treating them as opaque byte sequences.
 		 */
-		if (sb_has_enc_strict_mode(sb) || name->len != entry.len)
+		if (sb_has_strict_encoding(sb) || name->len != entry.len)
 			res = 1;
 		else
 			res = memcmp(name->name, entry.name, name->len);

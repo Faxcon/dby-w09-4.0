@@ -645,7 +645,7 @@ static int pfifo_fast_enqueue(struct sk_buff *skb, struct Qdisc *qdisc,
 	unsigned int pkt_len;
 	int err;
 
-	band = prio2band[skb->priority & TC_PRIO_MAX];
+	band = sch_default_prio2band[skb->priority & TC_PRIO_MAX];
 #ifdef CONFIG_HW_NETQOS_SCHED
 	if (band > 0)
 		band = netqos_qdisc_band(skb, band);

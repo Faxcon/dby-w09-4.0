@@ -298,7 +298,7 @@ static inline int memcheck_is_contended(struct mm_struct *mm)
 #if (KERNEL_VERSION(5, 10, 0) <= LINUX_VERSION_CODE)
 	return rwsem_is_contended(&mm->mmap_lock);
 #else
-	return rwsem_is_contended(&mm->mmap_sem);
+	return rwsem_is_contended(&mm->mmap_lock);
 #endif
 }
 
@@ -307,7 +307,7 @@ static inline int memcheck_read_lock(struct mm_struct *mm)
 #if (KERNEL_VERSION(5, 10, 0) <= LINUX_VERSION_CODE)
 	return mmap_read_lock_killable(mm);
 #else
-	return down_read_killable(&mm->mmap_sem);
+	return down_read_killable(&mm->mmap_lock);
 #endif
 }
 
@@ -316,7 +316,7 @@ static inline void memcheck_read_unlock(struct mm_struct *mm)
 #if (KERNEL_VERSION(5, 10, 0) <= LINUX_VERSION_CODE)
 	up_read(&mm->mmap_lock);
 #else
-	up_read(&mm->mmap_sem);
+	up_read(&mm->mmap_lock);
 #endif
 }
 

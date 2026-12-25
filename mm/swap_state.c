@@ -117,7 +117,7 @@ void *get_shadow_from_swap_cache(swp_entry_t entry)
 	pgoff_t idx = swp_offset(entry);
 	struct page *page;
 	page = find_get_entry(address_space, idx);
-	if (radix_tree_exceptional_entry(page))
+	if (xa_is_value(page))
 		return page;
 	if (page)
 		put_page(page);
@@ -166,7 +166,7 @@ int __add_to_swap_cache(struct page *page, swp_entry_t entry, void **shadowp)
 		if (*slot) {
 			void *p;
 			p = radix_tree_deref_slot_protected(slot, &address_space->i_pages.xa_lock);
-			if (!radix_tree_exceptional_entry(p)) {
+			if (!xa_is_value(p)) {
 				error = -EEXIST;
 				break;
 			}
@@ -311,7 +311,7 @@ void clear_shadow_from_swap_cache(int type, unsigned long begin,
 				break;
 			p = radix_tree_deref_slot_protected(
 				slot, &mapping->i_pages.xa_lock);
-			if (!radix_tree_exceptional_entry(p))
+			if (!xa_is_value(p))
 				continue;
 			__radix_tree_replace(&mapping->i_pages, iter.node,
 					     slot, NULL, workingset_lookup_update(mapping));

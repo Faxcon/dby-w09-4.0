@@ -300,12 +300,12 @@ static struct file *my_get_mm_exe_file(struct mm_struct *mm)
 {
 	struct file *exe_file = NULL;
 
-	if (!down_read_trylock(&mm->mmap_sem))
+	if (!down_read_trylock(&mm->mmap_lock))
 		return NULL;
 	exe_file = mm->exe_file;
 	if (exe_file != NULL)
 		get_file(exe_file);
-	up_read(&mm->mmap_sem);
+	up_read(&mm->mmap_lock);
 	return exe_file;
 }
 #endif

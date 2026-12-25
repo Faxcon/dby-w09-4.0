@@ -398,7 +398,7 @@ static int workingset_clear_pte_young_of_process(int pid)
 	if (!mm)
 		goto out;
 	clear_young_walk.mm = mm;
-	down_read(&mm->mmap_sem);
+	down_read(&mm->mmap_lock);
 	cp.nr_cleared = 0;
 	clear_young_walk.private = &cp;
 	for (vma = mm->mmap; vma; vma = vma->vm_next) {
@@ -422,7 +422,7 @@ static int workingset_clear_pte_young_of_process(int pid)
 	 * meaning software does not have to flush the entry from the TLB
 	 * after setting the flag.
 	 */
-	up_read(&mm->mmap_sem);
+	up_read(&mm->mmap_lock);
 	mmput(mm);
 out:
 	put_task_struct(task);

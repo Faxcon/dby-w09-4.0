@@ -86,9 +86,9 @@ static unsigned long cma_get_used(struct cma *cma)
 {
 	unsigned long used;
 
-	mutex_lock(&cma->lock);
+	spin_lock_irq(&cma->lock);
 	used = bitmap_weight(cma->bitmap, (int)cma_bitmap_maxno(cma));
-	mutex_unlock(&cma->lock);
+	spin_unlock_irq(&cma->lock);
 
 	return ((unsigned long)used << cma->order_per_bit) * PAGE_SIZE;
 }

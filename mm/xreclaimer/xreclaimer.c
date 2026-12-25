@@ -51,9 +51,9 @@ static void xreclaimer_reap_task_mm(struct mm_struct *mm)
 	struct vm_area_struct *vma = NULL;
 	struct mmu_gather tlb;
 
-	down_read(&mm->mmap_sem);
+	down_read(&mm->mmap_lock);
 	if (test_bit(MMF_OOM_SKIP, &mm->flags)) {
-		up_read(&mm->mmap_sem);
+		up_read(&mm->mmap_lock);
 		return;
 	}
 
@@ -95,7 +95,7 @@ static void xreclaimer_reap_task_mm(struct mm_struct *mm)
 		if (test_bit(MMF_OOM_SKIP, &mm->flags))
 			break;
 	}
-	up_read(&mm->mmap_sem);
+	up_read(&mm->mmap_lock);
 
 	set_bit(MMF_OOM_SKIP, &mm->flags);
 }
@@ -147,8 +147,8 @@ void xreclaimer_exit_mmap(struct mm_struct *mm)
 	if (!test_bit(MMF_OOM_SKIP, &mm->flags))
 		set_bit(MMF_OOM_SKIP, &mm->flags);
 
-	down_write(&mm->mmap_sem);
-	up_write(&mm->mmap_sem);
+	down_write(&mm->mmap_lock);
+	up_write(&mm->mmap_lock);
 }
 
 void xreclaimer_cond_self_reclaim(int exit_code)

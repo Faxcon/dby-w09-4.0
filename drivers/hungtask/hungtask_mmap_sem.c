@@ -48,7 +48,7 @@ struct rwsem_waiter {
 static int is_waiting_mmap_sem(struct task_struct *task)
 {
 	struct rwsem_waiter *waiter = NULL;
-	struct rw_semaphore *sem = &task->mm->mmap_sem;
+	struct rw_semaphore *sem = &task->mm->mmap_lock;
 
 	raw_spin_lock_irq(&sem->wait_lock);
 	list_for_each_entry(waiter, &sem->wait_list, list) {
@@ -175,7 +175,7 @@ void htmmap_get_mmap_sem(struct mm_struct *mm,
 		return;
 
 	set_remote_mm(mm);
-	(*func)(&mm->mmap_sem);
+	(*func)(&mm->mmap_lock);
 	clear_remote_mm();
 }
 
@@ -188,7 +188,7 @@ int htmmap_get_mmap_sem_killable(struct mm_struct *mm,
 		return -EINVAL;
 
 	set_remote_mm(mm);
-	ret = (*func)(&mm->mmap_sem);
+	ret = (*func)(&mm->mmap_lock);
 	clear_remote_mm();
 
 	return ret;
@@ -200,7 +200,7 @@ void htmmap_sem_debug(const struct rw_semaphore *sem)
 	if (likely(mmap_sem_debug == 0))
 		return;
 
-	if (!current->mm || &current->mm->mmap_sem != sem)
+	if (!current->mm || &current->mm->mmap_lock != sem)
 		return;
 
 	if (strcmp(current->comm, "system_server") == 0 ||

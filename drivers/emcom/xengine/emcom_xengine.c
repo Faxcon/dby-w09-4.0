@@ -1403,7 +1403,7 @@ static struct file *emcom_xengine_fget_by_pid(pid_t pid, unsigned int fd, fmode_
 	 * dup2() atomicity guarantee is the reason
 	 * we loop to catch the new file (or NULL pointer)
 	 */
-	while ((file = fcheck_files(files, fd)) != NULL) {
+	while ((file = files_lookup_fd_rcu(files, fd)) != NULL) {
 		if (file->f_mode & mask) {
 			file = NULL;
 			break;
@@ -1423,7 +1423,6 @@ static int emcom_xengine_bind2device_fd(const struct emcom_xengine_bind2device_n
 	pid_t pid = cfg->pid;
 	int fd = cfg->fd;
 	struct net_device *dev = NULL;
-	int err;
 
 	emcom_logd("uid %u pid_fd:%d_%d\n", cfg->uid, pid, fd);
 	file = emcom_xengine_fget_by_pid(pid, fd, 0);
@@ -1432,7 +1431,7 @@ static int emcom_xengine_bind2device_fd(const struct emcom_xengine_bind2device_n
 		return -EBADF;
 	}
 
-	sock = sock_from_file(file, &err);
+	sock = sock_from_file(file);
 	if (!sock) {
 		emcom_logd("get socket fail by pid_fd:%d_%d\n", pid, fd);
 		fput_by_pid(pid, file);

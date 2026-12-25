@@ -862,7 +862,7 @@ SYSCALL_DEFINE3(madvise, unsigned long, start, size_t, len_in, int, behavior)
 		 * model.
 		 */
 		if (!mmget_still_valid(current->mm)) {
-			up_write(&current->mm->mmap_sem);
+			up_write(&current->mm->mmap_lock);
 			return -EINTR;
 		}
 	} else {

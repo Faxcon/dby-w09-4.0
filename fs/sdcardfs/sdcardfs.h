@@ -179,7 +179,6 @@ struct sdcardfs_inode_data {
 	userid_t userid;
 	uid_t d_uid;
 	bool under_android;
-	bool under_data;
 	bool under_cache;
 	bool under_data;
 	bool under_obb;

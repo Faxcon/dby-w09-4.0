@@ -84,7 +84,7 @@ static inline void protect_add_page_cache_rollback(struct page *page)
 {
 	if (PageProtect(page)) {
 		ClearPageProtect(page);
-		page->mem_cgroup = NULL;
+		page->memcg_data = 0;
 	}
 }
 #endif

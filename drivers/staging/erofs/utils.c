@@ -44,7 +44,7 @@ repeat:
 	rcu_read_lock();
 	grp = radix_tree_lookup(&sbi->workstn_tree, index);
 	if (grp != NULL) {
-		*tag = radix_tree_exceptional_entry(grp);
+		*tag = xa_is_value(grp);
 		grp = (void *)((unsigned long)grp &
 			~RADIX_TREE_EXCEPTIONAL_ENTRY);
 

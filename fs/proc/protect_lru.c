@@ -566,12 +566,12 @@ static int move_prot_memcg_page(
 	/* Move to a new memcg. */
 	if (!protect_memcg_move_account(page, 0, from, to)) {
 		ret = 0;
-		WARN_ON(page->mem_cgroup != root_mem_cgroup);
+		WARN_ON(page_memcg(page) != root_mem_cgroup);
 		ClearPageProtect(page);
 	}
 
 	if (PageProtect(page))
-		WARN_ON(!is_prot_memcg(page->mem_cgroup, false));
+		WARN_ON(!is_prot_memcg(page_memcg(page), false));
 
 	lruvec = mem_cgroup_page_lruvec(page, pnode);
 	add_page_to_lru_list(page, lruvec, lru);
@@ -876,7 +876,7 @@ struct mem_cgroup *get_protect_memcg(
 		return memcg;
 
 	WARN_ON(PageSwapCache(page));
-	WARN_ON(page->mem_cgroup);
+	WARN_ON(page_memcg(page));
 
 	rcu_read_lock();
 	memcg = *memcgp;
@@ -965,7 +965,7 @@ struct mem_cgroup *get_protect_file_memcg(
 
 	if (unlikely(is_valid_protect_level(num)) &&
 		prot_mem_cgroup[num - 1]) {
-		WARN_ON(page->mem_cgroup);
+		WARN_ON(page_memcg(page));
 #ifdef CONFIG_MEMCG_FINE_GRANULARITY_PROTECT_LRU
 		if (in_protect_region(inode, page)) {
 			SetPageProtect(page);

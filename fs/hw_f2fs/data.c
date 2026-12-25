@@ -33,7 +33,9 @@
 #include "trace.h"
 
 #include <trace/events/f2fs.h>
+#define CREATE_TRACE_POINTS
 #include <trace/events/android_fs.h>
+#undef CREATE_TRACE_POINTS
 #ifdef CONFIG_F2FS_TURBO_ZONE
 #include "turbo_zone.h"
 #endif
@@ -4065,8 +4067,9 @@ static int check_swap_activate(struct swap_info_struct *sis,
 
 		cond_resched();
 
-		first_block = bmap(inode, probe_block);
-		if (first_block == 0)
+		first_block = probe_block;
+		ret = bmap(inode, &first_block);
+		if (ret || !first_block)
 			goto bad_bmap;
 
 		/*
@@ -4081,8 +4084,9 @@ static int check_swap_activate(struct swap_info_struct *sis,
 					block_in_page++) {
 			sector_t block;
 
-			block = bmap(inode, probe_block + block_in_page);
-			if (block == 0)
+			block = probe_block + block_in_page;
+			ret = bmap(inode, &block);
+			if (ret || !block)
 				goto bad_bmap;
 			if (block != first_block + block_in_page) {
 				/* Discontiguity */

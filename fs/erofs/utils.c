@@ -75,11 +75,11 @@ repeat:
 	rcu_read_lock();
 	grp = radix_tree_lookup(&sbi->workstn.tree, index);
 	if (grp != NULL) {
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
+#if 1 /* the page cache of this tree uses XArray, like 5.4 */
 		*tag = xa_pointer_tag(grp);
 		grp = xa_untag_pointer(grp);
 #else
-		*tag = radix_tree_exceptional_entry(grp);
+		*tag = xa_is_value(grp);
 		grp = (void *)((unsigned long)grp &
 			       ~RADIX_TREE_EXCEPTIONAL_ENTRY);
 #endif
@@ -115,7 +115,7 @@ int erofs_register_workgroup(struct super_block *sb,
 
 	sbi = EROFS_SB(sb);
 	erofs_workstn_lock(sbi);
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
+#if 1 /* the page cache of this tree uses XArray, like 5.4 */
 	grp = xa_tag_pointer(grp, tag);
 #else
 	if (tag)
@@ -197,7 +197,7 @@ static bool erofs_try_to_release_workgroup(struct erofs_sb_info *sbi,
 	 * however in order to avoid some race conditions, add a
 	 * DBG_BUGON to observe this in advance.
 	 */
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
+#if 1 /* the page cache of this tree uses XArray, like 5.4 */
 	DBG_BUGON(xa_untag_pointer(radix_tree_delete(&sbi->workstn.tree,
 				   grp->index)) != grp);
 #else
@@ -226,7 +226,7 @@ static bool erofs_try_to_release_workgroup(struct erofs_sb_info *sbi,
 	if (cnt > 1)
 		return false;
 
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
+#if 1 /* the page cache of this tree uses XArray, like 5.4 */
 	DBG_BUGON(xa_untag_pointer(radix_tree_delete(&sbi->workstn.tree,
 				   grp->index)) != grp);
 #else
@@ -257,7 +257,7 @@ repeat:
 		batch, first_index, PAGEVEC_SIZE);
 
 	for (i = 0; i < found; ++i) {
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0))
+#if 1 /* the page cache of this tree uses XArray, like 5.4 */
 		struct erofs_workgroup *grp = xa_untag_pointer(batch[i]);
 #else
 		struct erofs_workgroup *grp = (void *)

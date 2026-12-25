@@ -373,6 +373,7 @@ struct vfs_ns_cap_data {
  */
 
 #define CAP_PERFMON		38
+#define CAP_PERF_EVENT		CAP_PERFMON
 
 /*
  * CAP_BPF allows the following BPF operations:

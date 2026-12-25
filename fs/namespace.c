@@ -2615,6 +2615,8 @@ static int do_new_mount_fc(struct fs_context *fc, struct path *mountpoint,
 	error = do_add_mount(real_mount(mnt), mountpoint, mnt_flags);
 	if (error < 0)
 		mntput(mnt);
+	else
+		mount_fs_register_pch(mnt);
 	return error;
 }
 

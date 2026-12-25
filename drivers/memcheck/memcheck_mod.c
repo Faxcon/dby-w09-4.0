@@ -18,7 +18,7 @@
 
 #include <linux/module.h>
 #include <linux/version.h>
-#ifdef CONFIG_ANDROID_VENDOR_HOOKS
+#if 0 /* the callers in this 4.19 tree use trace events */
 #include <platform/trace/hooks/memcheck.h>
 #else
 #include <platform/trace/events/memcheck.h>

@@ -2034,9 +2034,9 @@ out:
 	}
 
 #ifdef CONFIG_HYPERHOLD_CORE
-	hyperhold_track(zram, index, page->mem_cgroup);
-	if (page->mem_cgroup)
-		inc_memcg_zram_swapout_cnt(page->mem_cgroup);
+	hyperhold_track(zram, index, page_memcg(page));
+	if (page_memcg(page))
+		inc_memcg_zram_swapout_cnt(page_memcg(page));
 #endif
 
 	zram_slot_unlock(zram, index);

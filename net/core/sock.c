@@ -740,14 +740,18 @@ int sock_setsockopt(struct socket *sock, int level, int optname,
 	 *	Options without arguments
 	 */
 #ifdef CONFIG_HUAWEI_XENGINE
+	if (optval.is_kernel && (optname == SO_XENGINE_PROXYUID ||
+	    optname == SO_XENGINE_SOCKFLAG || optname == SO_XENGINE_BINDTODEVICE))
+		return -EINVAL;
+
 	if (optname == SO_XENGINE_PROXYUID)
-		return emcom_xengine_setproxyuid(sk, optval, optlen);
+		return emcom_xengine_setproxyuid(sk, optval.user, optlen);
 
 	if (optname == SO_XENGINE_SOCKFLAG)
-		return emcom_xengine_setsockflag(sk, optval, optlen);
+		return emcom_xengine_setsockflag(sk, optval.user, optlen);
 
 	if (optname == SO_XENGINE_BINDTODEVICE)
-		return emcom_xengine_setbind2device(sk, optval, optlen);
+		return emcom_xengine_setbind2device(sk, optval.user, optlen);
 #endif
 	if (optname == SO_BINDTODEVICE)
 		return sock_setbindtodevice(sk, optval, optlen);

@@ -89,7 +89,7 @@ LIST_HEAD(agent_tracked_list);
 static inline void sop_down_read(struct mm_struct *mm)
 {
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
-	down_read(&mm->mmap_sem);
+	down_read(&mm->mmap_lock);
 #else
 	mmap_read_lock(mm);
 #endif
@@ -98,7 +98,7 @@ static inline void sop_down_read(struct mm_struct *mm)
 static inline void sop_up_read(struct mm_struct *mm)
 {
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
-	up_read(&mm->mmap_sem);
+	up_read(&mm->mmap_lock);
 #else
 	mmap_read_unlock(mm);
 #endif
@@ -107,7 +107,7 @@ static inline void sop_up_read(struct mm_struct *mm)
 static inline void sop_down_write(struct mm_struct *mm)
 {
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
-	down_write(&mm->mmap_sem);
+	down_write(&mm->mmap_lock);
 #else
 	mmap_write_lock(mm);
 #endif
@@ -116,7 +116,7 @@ static inline void sop_down_write(struct mm_struct *mm)
 static inline void sop_up_write(struct mm_struct *mm)
 {
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
-	up_write(&mm->mmap_sem);
+	up_write(&mm->mmap_lock);
 #else
 	mmap_write_unlock(mm);
 #endif

@@ -624,7 +624,7 @@ static int pch_do_page_cache_readaround(struct address_space *mapping,
 #endif
 
 		rcu_read_unlock();
-		if (page && !radix_tree_exceptional_entry(page))
+		if (page && !xa_is_value(page))
 			continue;
 
 #else

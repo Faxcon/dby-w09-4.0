@@ -163,7 +163,7 @@ bool process_reclaim_need_abort(struct mm_walk *walk)
 	}
 
 	mm = walk->mm;
-	if (mm && !list_empty(&mm->mmap_sem.wait_list)) {
+	if (mm && !list_empty(&mm->mmap_lock.wait_list)) {
 		pr_info("Reclaim abort! case is lock race\n");
 		return true;
 	}

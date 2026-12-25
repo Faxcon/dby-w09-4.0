@@ -105,6 +105,17 @@ static int __init early_parse_power_off_charge_cmdline(char *p)
 }
 early_param("androidboot.mode", early_parse_power_off_charge_cmdline);
 
+/*
+ * For a charger mode that the kernel chose itself: the bootloader leaves out
+ * boot_detector_enable=1 when it starts the charger mode, because that mode
+ * never reports a finished boot.
+ */
+void bootfail_set_poweroff_charge(void)
+{
+	g_is_poweroff_charge = true;
+	boot_detector_ctl(0);
+}
+
 static void save_long_press_info_func(struct work_struct *work)
 {
 	set_valid_long_press_flag();

@@ -2136,6 +2136,10 @@ static int qpnp_pon_configure_s3_reset(struct qpnp_pon *pon)
 	return 0;
 }
 
+#ifdef CONFIG_INPUT_QPNP_POWER_ON_OFFLINE_CHARGING
+static u8 offline_charging_pon_reason;
+#endif
+
 static int qpnp_pon_read_hardware_info(struct qpnp_pon *pon, bool sys_reset)
 {
 	struct device *dev = pon->dev;
@@ -2201,6 +2205,11 @@ static int qpnp_pon_read_hardware_info(struct qpnp_pon *pon, bool sys_reset)
 			 qpnp_pon_reason[index],
 			 cold_boot ? "cold" : "warm");
 	}
+
+#ifdef CONFIG_INPUT_QPNP_POWER_ON_OFFLINE_CHARGING
+	if (sys_reset)
+		offline_charging_pon_reason = pon_sts;
+#endif
 
 	/* POFF reason */
 	if (!is_pon_gen1(pon) && pon->subtype != PON_1REG) {
@@ -2494,6 +2503,55 @@ static int __init qpnp_pon_init(void)
 	return platform_driver_register(&qpnp_pon_driver);
 }
 subsys_initcall(qpnp_pon_init);
+
+#ifdef CONFIG_INPUT_QPNP_POWER_ON_OFFLINE_CHARGING
+/* PON_REASON1 bits: 0 hard reset, 1 SMPL, 2 RTC, 3 DC, 4 USB, 5 PON1, 6 CBL, 7 KPD */
+#define PON_REASON_NOT_CABLE	(BIT(0) | BIT(1) | BIT(2) | BIT(7))
+#define PON_REASON_CABLE	(BIT(3) | BIT(4) | BIT(5) | BIT(6))
+
+void set_pd_charge_flag(void);	/* Huawei tpkit has no header for it */
+
+/*
+ * The bootloader of some devices has no offline charging: it always starts
+ * Android. Do what it should have done and ask init for the charger mode, but
+ * only if nothing except a cable turned the device on.
+ *
+ * This runs after the PMIC was probed and before power_cmdline_init() and
+ * bootfail_init(), which are the first ones to look at the boot mode.
+ */
+static int __init qpnp_pon_offline_charging_init(void)
+{
+	u8 reason = offline_charging_pon_reason;
+	int rc;
+
+	if ((reason & PON_REASON_NOT_CABLE) || !(reason & PON_REASON_CABLE))
+		return 0;
+
+	if (!cold_boot || strstr(saved_command_line, "androidboot.mode=") ||
+	    strstr(saved_command_line, "enter_recovery=1") ||
+	    strstr(saved_command_line, "enter_erecovery=1"))
+		return 0;
+
+	rc = append_saved_command_line("androidboot.mode=charger");
+	if (rc) {
+		pr_err("no room for the charger mode, rc=%d\n", rc);
+		return 0;
+	}
+
+	/* These parsed the command line before the option was added */
+#ifdef CONFIG_BOOT_DETECTOR_QCOM
+	bootfail_set_poweroff_charge();
+#endif
+#ifdef CONFIG_HUAWEI_TS_KIT_3_0
+	set_pd_charge_flag();
+#endif
+
+	pr_info("PON_REASON1=0x%02x: turned on by a cable, charger mode\n",
+		reason);
+	return 0;
+}
+subsys_initcall(qpnp_pon_offline_charging_init);
+#endif
 
 static void __exit qpnp_pon_exit(void)
 {

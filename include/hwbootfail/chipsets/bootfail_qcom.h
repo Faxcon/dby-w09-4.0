@@ -24,6 +24,7 @@ void set_valid_long_press_flag(void);
 void save_long_press_info(void);
 void bootfail_pwk_press(void);
 void bootfail_pwk_release(void);
+void bootfail_set_poweroff_charge(void);
 
 /* ---- c++ support ---- */
 #ifdef __cplusplus

@@ -173,6 +173,7 @@ struct key_struct_size {
 
 /*---- export function prototypes ----*/
 int is_boot_detector_enabled(void);
+void boot_detector_ctl(int enable_flag);
 int is_boot_recovery_enabled(void);
 int is_bopd_supported(void);
 bool check_recovery_mode(void);

@@ -407,7 +407,7 @@ void dump_init_log(void)
 	}
 }
 
-static void boot_detector_ctl(int enable_flag)
+void boot_detector_ctl(int enable_flag)
 {
 	if (down_interruptible(&detector_ctl_sem))
 		print_info(BOOT_DETECTOR_TAG "Failed to down_interruptible");

@@ -307,8 +307,10 @@ static void _sde_fence_trigger(struct sde_fence_context *ctx,
 	list_for_each_entry_safe(fc, next, &ctx->fence_list_head, fence_list) {
 		spin_lock_irqsave(&ctx->lock, flags);
 		fc->base.error = error ? -EBUSY : 0;
-		fc->base.timestamp = ts;
 		is_signaled = dma_fence_is_signaled_locked(&fc->base);
+		/* Set timestamp only after signaling; cb_list shares a union with it. */
+		if (is_signaled)
+			fc->base.timestamp = ts;
 		spin_unlock_irqrestore(&ctx->lock, flags);
 
 		if (is_signaled) {

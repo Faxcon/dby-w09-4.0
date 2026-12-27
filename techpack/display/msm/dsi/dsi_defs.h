@@ -320,6 +320,7 @@ enum dsi_cmd_set_type {
 #define DSI_FPS_30 30
 #define DSI_FPS_48 48
 #define DSI_FPS_60 60
+#define DSI_FPS_96 96
 #define DSI_FPS_120 120
 
 /**

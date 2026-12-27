@@ -80,7 +80,8 @@
 
 &dsi_debussy_110_20d_10p9_qcom {
 	qcom,mdss-dsi-pan-enable-dynamic-fps;
-	qcom,dsi-supported-dfps-list = <60 120>;
+	/* 30 last: the display HAL uses the positions of 60 and 120 */
+	qcom,dsi-supported-dfps-list = <60 120 30>;
 	qcom,mdss-dsi-pan-fps-update = "dfps_immediate_porch_mode_vfp";
 	qcom,mdss-dsi-display-timings {
 		timing@0 {

@@ -316,6 +316,7 @@ enum dsi_cmd_set_type {
 	DSI_CMD_SET_FPS_90,
 	DSI_CMD_SET_FPS_96,
 	DSI_CMD_SET_FPS_15,
+	DSI_CMD_SET_FPS_12,
 	DSI_CMD_SET_FOLD,
 	DSI_CMD_SET_UNFOLD,
 	DSI_CMD_SET_HIGH_VOLTAGE,
@@ -323,6 +324,7 @@ enum dsi_cmd_set_type {
 	DSI_CMD_SET_MAX
 };
 
+#define DSI_FPS_12 12
 #define DSI_FPS_15 15
 #define DSI_FPS_24 24
 #define DSI_FPS_30 30

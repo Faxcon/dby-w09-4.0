@@ -375,6 +375,12 @@ void dsi_drm_send_dfps_cmd(struct dsi_bridge *c_bridge,
 		mutex_lock(&c_bridge->display->display_lock);
 		dsi_panel_acquire_panel_lock(c_bridge->display->panel);
 		switch (fps_rate) {
+		case DSI_FPS_15:
+			rc = dsi_panel_tx_cmd_set(c_bridge->display->panel, DSI_CMD_SET_FPS_15);
+			if (rc)
+				DSI_ERR("[%s] failed to send fps change cmds rc=%d, rate=%d\n",
+					c_bridge->display->panel->name, rc, fps_rate);
+			break;
 		case DSI_FPS_24:
 			rc = dsi_panel_tx_cmd_set(c_bridge->display->panel, DSI_CMD_SET_FPS_24);
 			if (rc)

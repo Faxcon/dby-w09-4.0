@@ -81,7 +81,7 @@
 &dsi_debussy_110_20d_10p9_qcom {
 	qcom,mdss-dsi-pan-enable-dynamic-fps;
 	/* New rates last: the display HAL uses the positions of 60 and 120 */
-	qcom,dsi-supported-dfps-list = <60 120 30 48 72 24 90 96>;
+	qcom,dsi-supported-dfps-list = <60 120 30 48 72 24 90 96 15>;
 	qcom,mdss-dsi-pan-fps-update = "dfps_immediate_porch_mode_vfp";
 	qcom,mdss-dsi-display-timings {
 		timing@0 {
@@ -93,6 +93,16 @@
 			 * front porch. A scan takes 8.33 ms. When the scans do not fit in
 			 * the frame, touch data is lost for every second frame.
 			 */
+			/* 15 Hz: eight complete nominal 8.33 ms touch-scan slots. */
+			qcom,mdss-dsi-to-15-cmds = [39 00 00 00 00 00 02 FF 2A
+					39 00 00 00 00 00 02 FB 01
+					39 00 00 00 00 00 02 38 07
+					39 00 00 00 00 00 02 39 49
+					39 00 00 00 00 00 02 41 4D
+					39 00 00 00 00 00 02 42 67
+					39 00 00 00 00 00 02 23 0E
+					39 01 00 00 00 00 02 FF 10];
+			qcom,mdss-dsi-to-15-cmds-status = "dsi_hs_mode";
 			qcom,mdss-dsi-to-24-cmds = [39 00 00 00 00 00 02 FF 2A
 					39 00 00 00 00 00 02 FB 01
 					39 00 00 00 00 00 02 38 04

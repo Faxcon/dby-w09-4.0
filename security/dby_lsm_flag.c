@@ -201,10 +201,7 @@ static int __init dby_lsm_flag_init(void)
 		return -EINVAL;
 
 	va = memremap(CONFIG_DBY_LSM_WARM_FLAG_ADDR,
-		      CONFIG_DBY_LSM_WARM_FLAG_SIZE, MEMREMAP_WC);
-	if (!va)
-		va = memremap(CONFIG_DBY_LSM_WARM_FLAG_ADDR,
-			      CONFIG_DBY_LSM_WARM_FLAG_SIZE, MEMREMAP_WB);
+		      CONFIG_DBY_LSM_WARM_FLAG_SIZE, MEMREMAP_WB);
 	if (!va) {
 		pr_err("memremap failed for 0x%llx\n",
 		       (unsigned long long)CONFIG_DBY_LSM_WARM_FLAG_ADDR);

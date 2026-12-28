@@ -6211,7 +6211,7 @@ static void sde_encoder_wait_for_ctl_idle(struct sde_encoder_virt *sde_enc)
 		if (ctl && ctl->ops.get_scheduler_status) {
 			rc = wait_event_timeout(phys->pending_kickoff_wq,
 				(ctl->ops.get_scheduler_status(ctl) & BIT(0)),
-				msecs_to_jiffies(KICKOFF_TIMEOUT_MS));
+				msecs_to_jiffies(sde_encoder_phys_kickoff_timeout_ms(phys)));
 			if (!rc) {
 				SDE_ERROR("wait for ctl idle failed\n");
 				SDE_EVT32(SDE_EVTLOG_ERROR);

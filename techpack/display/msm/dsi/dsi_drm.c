@@ -381,8 +381,20 @@ void dsi_drm_send_dfps_cmd(struct dsi_bridge *c_bridge,
 				DSI_ERR("[%s] failed to send fps change cmds rc=%d, rate=%d\n",
 					c_bridge->display->panel->name, rc, fps_rate);
 			break;
+		case DSI_FPS_48:
+			rc = dsi_panel_tx_cmd_set(c_bridge->display->panel, DSI_CMD_SET_FPS_48);
+			if (rc)
+				DSI_ERR("[%s] failed to send fps change cmds rc=%d, rate=%d\n",
+					c_bridge->display->panel->name, rc, fps_rate);
+			break;
 		case DSI_FPS_60:
 			rc = dsi_panel_tx_cmd_set(c_bridge->display->panel, DSI_CMD_SET_FPS_60);
+			if (rc)
+				DSI_ERR("[%s] failed to send fps change cmds rc=%d, rate=%d\n",
+					c_bridge->display->panel->name, rc, fps_rate);
+			break;
+		case DSI_FPS_72:
+			rc = dsi_panel_tx_cmd_set(c_bridge->display->panel, DSI_CMD_SET_FPS_72);
 			if (rc)
 				DSI_ERR("[%s] failed to send fps change cmds rc=%d, rate=%d\n",
 					c_bridge->display->panel->name, rc, fps_rate);

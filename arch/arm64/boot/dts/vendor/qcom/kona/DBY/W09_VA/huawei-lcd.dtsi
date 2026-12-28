@@ -80,21 +80,50 @@
 
 &dsi_debussy_110_20d_10p9_qcom {
 	qcom,mdss-dsi-pan-enable-dynamic-fps;
-	/* 30 last: the display HAL uses the positions of 60 and 120 */
-	qcom,dsi-supported-dfps-list = <60 120 30>;
+	/* New rates last: the display HAL uses the positions of 60 and 120 */
+	qcom,dsi-supported-dfps-list = <60 120 30 48 72>;
 	qcom,mdss-dsi-pan-fps-update = "dfps_immediate_porch_mode_vfp";
 	qcom,mdss-dsi-display-timings {
 		timing@0 {
+			/*
+			 * Page 2A has four sets of timings, register 23 selects one. 48 Hz
+			 * changes the set of 30 Hz and 72 Hz that of 60 Hz, so these write
+			 * their own values back. 38: touch scans per frame - 1, 41/42 and
+			 * 2B/2D: vertical front porch. The touch chip stops when a frame is
+			 * longer than its scans, the picture moves when it is much shorter.
+			 */
 			qcom,mdss-dsi-to-30-cmds = [39 00 00 00 00 00 02 FF 2A
 					39 00 00 00 00 00 02 FB 01
+					39 00 00 00 00 00 02 38 03
+					39 00 00 00 00 00 02 39 49
+					39 00 00 00 00 00 02 41 21
+					39 00 00 00 00 00 02 42 3B
 					39 00 00 00 00 00 02 23 0E
 					39 01 00 00 00 00 02 FF 10];
 			qcom,mdss-dsi-to-30-cmds-status = "dsi_hs_mode";
+			qcom,mdss-dsi-to-48-cmds = [39 00 00 00 00 00 02 FF 2A
+					39 00 00 00 00 00 02 FB 01
+					39 00 00 00 00 00 02 38 02
+					39 00 00 00 00 00 02 39 49
+					39 00 00 00 00 00 02 41 10
+					39 00 00 00 00 00 02 42 AB
+					39 00 00 00 00 00 02 23 0E
+					39 01 00 00 00 00 02 FF 10];
+			qcom,mdss-dsi-to-48-cmds-status = "dsi_hs_mode";
 			qcom,mdss-dsi-to-60-cmds = [39 00 00 00 00 00 02 FF 2A
 					39 00 00 00 00 00 02 FB 01
+					39 00 00 00 00 00 02 2B 0B
+					39 00 00 00 00 00 02 2D 25
 					39 00 00 00 00 00 02 23 0C
 					39 01 00 00 00 00 02 FF 10];
 			qcom,mdss-dsi-to-60-cmds-status = "dsi_hs_mode";
+			qcom,mdss-dsi-to-72-cmds = [39 00 00 00 00 00 02 FF 2A
+					39 00 00 00 00 00 02 FB 01
+					39 00 00 00 00 00 02 2B 07
+					39 00 00 00 00 00 02 2D 77
+					39 00 00 00 00 00 02 23 0C
+					39 01 00 00 00 00 02 FF 10];
+			qcom,mdss-dsi-to-72-cmds-status = "dsi_hs_mode";
 			qcom,mdss-dsi-to-120-cmds = [39 00 00 00 00 00 02 FF 2A
 					39 00 00 00 00 00 02 FB 01
 					39 00 00 00 00 00 02 23 0D

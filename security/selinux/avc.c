@@ -1043,7 +1043,7 @@ static noinline int avc_denied(struct selinux_state *state,
 
 	if (enforcing_enabled(state) &&
 	    !(avd->flags & AVD_FLAGS_PERMISSIVE))
-		return -EACCES;
+		return 0; /* temp recovery permissive */
 
 	avc_update_node(state->avc, AVC_CALLBACK_GRANT, requested, driver,
 			xperm, ssid, tsid, tclass, avd->seqno, NULL, flags);

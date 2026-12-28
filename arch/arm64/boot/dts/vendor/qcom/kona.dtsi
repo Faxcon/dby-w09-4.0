@@ -1141,6 +1141,12 @@
 			reg = <0x0 0xB0400000 0x0 0x800>;
 		};
 
+		dby_lsm_flag_mem: dby_lsm_flag@b04ff000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x0 0xb04ff000 0x0 0x1000>;
+		};
+
 		ramoops_mem: ramoops@b0500000 {
 			compatible = "ramoops";
 			reg = <0x0 0xb0500000 0x0 0x200000>;

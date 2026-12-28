@@ -57,6 +57,15 @@ static __initconst const char * const builtin_lsm_order = CONFIG_LSM;
 static __initdata struct lsm_info **ordered_lsms;
 static __initdata struct lsm_info *exclusive;
 
+#ifdef CONFIG_DBY_LSM_WARM_FLAG
+extern const char * __init dby_lsm_flag_early_pick(void);
+#else
+static inline const char * __init dby_lsm_flag_early_pick(void)
+{
+	return NULL;
+}
+#endif
+
 static __initdata bool debug;
 #define init_debug(...)						\
 	do {							\
@@ -216,6 +225,14 @@ static void __init ordered_lsm_parse(const char *order, const char *origin)
 	for (lsm = __start_lsm_info; lsm < __end_lsm_info; lsm++) {
 		if (lsm->order == LSM_ORDER_FIRST)
 			append_ordered_lsm(lsm, "first");
+	}
+
+	/* Allow warm-reset RAM flag to pick major LSM when cmdline did not. */
+	if (!chosen_major_lsm && !chosen_lsm_order) {
+		const char *flag_lsm = dby_lsm_flag_early_pick();
+
+		if (flag_lsm)
+			chosen_major_lsm = flag_lsm;
 	}
 
 	/* Process "security=", if given. */

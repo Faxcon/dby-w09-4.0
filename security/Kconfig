@@ -297,6 +297,26 @@ config LSM
 
 	  If unsure, leave this as the default.
 
+config DBY_LSM_WARM_FLAG
+	bool "DBY-W09 warm-reset RAM flag for recovery LSM switching"
+	depends on SECURITY && SECURITY_SELINUX && SECURITY_APPARMOR
+	default n
+	help
+	  Reads a one-shot magic flag from a reserved physical RAM page
+	  during early LSM initialization so a single recovery kernel can
+	  boot SELinux by default (TWRP/OrangeFox) and switch to AppArmor
+	  for Ubuntu Touch across a warm reboot. Exposes /proc/dby_lsm.
+
+config DBY_LSM_WARM_FLAG_ADDR
+	hex "Physical address of the DBY-W09 LSM warm-reset flag page"
+	depends on DBY_LSM_WARM_FLAG
+	default 0xb04ff000
+
+config DBY_LSM_WARM_FLAG_SIZE
+	hex "Size of the DBY-W09 LSM warm-reset flag region"
+	depends on DBY_LSM_WARM_FLAG
+	default 0x1000
+
 source "security/Kconfig.hardening"
 source security/kernel_harden_test/Kconfig
 endmenu

@@ -37,9 +37,7 @@
 #include <linux/memcontrol.h>
 #include <linux/random.h>
 #include <trace/events/kmem.h>
-#ifdef CONFIG_HUAWEI_PROC_CHECK_ROOT
 #include <chipset_common/security/saudit.h>
-#endif
 #include <platform/trace/events/memcheck.h>
 #ifdef CONFIG_SLUB_DEBUG
 #include <linux/debugfs.h>

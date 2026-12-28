@@ -740,7 +740,6 @@ static ssize_t query_label(char *buf, size_t buf_len,
 	char *label_name, *match_str;
 	size_t label_name_len, match_len;
 	struct aa_perms perms;
-	unsigned int state = 0;
 	struct label_it i;
 
 	if (!query_len)
@@ -769,7 +768,8 @@ static ssize_t query_label(char *buf, size_t buf_len,
 	aa_perms_all(&perms);
 	label_for_each_confined(i, label, profile) {
 		struct aa_perms tmp;
-		struct aa_dfa *dfa;
+		struct aa_dfa *dfa = NULL;
+		unsigned int state = 0;
 		if (profile->file.dfa && *match_str == AA_CLASS_FILE) {
 			dfa = profile->file.dfa;
 			state = aa_dfa_match_len(dfa, profile->file.start,
@@ -781,7 +781,7 @@ static ssize_t query_label(char *buf, size_t buf_len,
 			state = aa_dfa_match_len(dfa, profile->policy.start[0],
 						 match_str, match_len);
 		}
-		if (state)
+		if (dfa && state)
 			aa_compute_perms(dfa, state, &tmp);
 		else
 			aa_perms_clear(&tmp);
@@ -2290,6 +2290,7 @@ static struct aa_sfs_entry aa_sfs_entry_features[] = {
 	AA_SFS_DIR("domain",			aa_sfs_entry_domain),
 	AA_SFS_DIR("file",			aa_sfs_entry_file),
 	AA_SFS_DIR("network_v8",		aa_sfs_entry_network),
+	AA_SFS_DIR("network",			aa_sfs_entry_network_compat),
 	AA_SFS_DIR("mount",			aa_sfs_entry_mount),
 	AA_SFS_DIR("namespaces",		aa_sfs_entry_ns),
 	AA_SFS_FILE_U64("capability",		VFS_CAP_FLAGS_MASK),

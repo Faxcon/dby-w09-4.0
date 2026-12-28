@@ -867,10 +867,15 @@ static int apparmor_unix_stream_connect(struct sock *sk, struct sock *peer_sk,
 
 	path = UNIX_FS_CONN_PATH(sk, peer_sk);
 	if (path) {
+		struct path old_new = new_ctx->path;
+		struct path old_sk = sk_ctx->path;
+
+		path_get(path);
+		path_get(path);
 		new_ctx->path = *path;
 		sk_ctx->path = *path;
-		path_get(path);
-		path_get(path);
+		path_put(&old_new);
+		path_put(&old_sk);
 	}
 	return 0;
 }

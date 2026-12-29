@@ -1396,6 +1396,13 @@ static const struct kernel_param_ops param_ops_aabool = {
 	.get = param_get_aabool
 };
 
+/* int in the kernel, Y/N for userspace: libapparmor and LXC look for a 'Y' */
+static int param_get_aaintbool(char *buffer, const struct kernel_param *kp);
+#define param_check_aaintbool param_check_int
+static const struct kernel_param_ops param_ops_aaintbool = {
+	.get = param_get_aaintbool
+};
+
 static int param_set_aauint(const char *val, const struct kernel_param *kp);
 static int param_get_aauint(char *buffer, const struct kernel_param *kp);
 #define param_check_aauint param_check_uint
@@ -1476,7 +1483,7 @@ module_param_named(paranoid_load, aa_g_paranoid_load, aabool, S_IRUGO);
 
 /* Boot time disable flag */
 static int apparmor_enabled __lsm_ro_after_init = 1;
-module_param_named(enabled, apparmor_enabled, int, 0444);
+module_param_named(enabled, apparmor_enabled, aaintbool, 0444);
 
 static int __init apparmor_enabled_setup(char *str)
 {
@@ -1524,6 +1531,11 @@ static int param_get_aabool(char *buffer, const struct kernel_param *kp)
 	if (apparmor_initialized && !policy_view_capable(NULL))
 		return -EPERM;
 	return param_get_bool(buffer, kp);
+}
+
+static int param_get_aaintbool(char *buffer, const struct kernel_param *kp)
+{
+	return sprintf(buffer, "%c", *(int *)kp->arg ? 'Y' : 'N');
 }
 
 static int param_set_aauint(const char *val, const struct kernel_param *kp)

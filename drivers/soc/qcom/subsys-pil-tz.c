@@ -13,6 +13,8 @@
 #include <linux/regulator/consumer.h>
 #include <linux/interrupt.h>
 #include <linux/delay.h>
+#include <linux/kexec.h>
+#include <linux/notifier.h>
 
 #include <linux/msm-bus-board.h>
 #include <linux/msm-bus.h>
@@ -115,6 +117,8 @@ struct pil_tz_data {
 	void __iomem *err_status;
 	void __iomem *err_status_spare;
 	u32 bits_arr[2];
+	bool tz_owned;
+	struct notifier_block kexec_nb;
 };
 
 enum scm_cmd {
@@ -707,6 +711,7 @@ static int pil_auth_and_reset(struct pil_desc *pil)
 	rc = scm_call2(SCM_SIP_FNID(SCM_SVC_PIL,
 		       PAS_AUTH_AND_RESET_CMD), &desc);
 	scm_ret = desc.ret[0];
+	d->tz_owned = !rc && !scm_ret;
 
 	scm_pas_disable_bw();
 	if (rc)
@@ -751,6 +756,7 @@ static int pil_shutdown_trusted(struct pil_desc *pil)
 	rc = scm_call2(SCM_SIP_FNID(SCM_SVC_PIL, PAS_SHUTDOWN_CMD),
 		       &desc);
 	scm_ret = desc.ret[0];
+	d->tz_owned = d->tz_owned && (rc || scm_ret);
 
 	disable_unprepare_clocks(d->proxy_clks, d->proxy_clk_count);
 	disable_regulators(d, d->proxy_regs, d->proxy_reg_count, false);
@@ -1075,6 +1081,22 @@ static void mask_scsr_irqs(struct pil_tz_data *d)
 			~BIT(d->bits_arr[PBL_DONE]), d->irq_mask);
 }
 
+/*
+ * TrustZone keeps the memory of a running image to itself, also across kexec.
+ * The next kernel loads the same image to the same place and would hang on the
+ * first write.
+ */
+static int pil_tz_kexec_prepare(struct notifier_block *nb, unsigned long ev,
+				void *p)
+{
+	struct pil_tz_data *d = container_of(nb, struct pil_tz_data, kexec_nb);
+
+	if (d->tz_owned)
+		pr_emerg("kexec: %s stopped: %d\n", d->subsys_desc.name,
+			 pil_deinit_image_trusted(&d->desc));
+	return NOTIFY_DONE;
+}
+
 static int pil_tz_driver_probe(struct platform_device *pdev)
 {
 	struct pil_tz_data *d;
@@ -1277,6 +1299,9 @@ static int pil_tz_driver_probe(struct platform_device *pdev)
 		rc = PTR_ERR(d->subsys);
 		goto err_subsys;
 	}
+
+	d->kexec_nb.notifier_call = pil_tz_kexec_prepare;
+	register_kexec_prepare_notifier(&d->kexec_nb);
 
 	return 0;
 err_subsys:

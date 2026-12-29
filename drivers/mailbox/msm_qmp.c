@@ -3,6 +3,10 @@
  * Copyright (c) 2017-2020, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/delay.h>
+#include <linux/dby_kexec_debug.h>
+#include <linux/kexec.h>
+#include <linux/notifier.h>
 #include <linux/io.h>
 #include <linux/interrupt.h>
 #include <linux/types.h>
@@ -205,6 +209,8 @@ struct qmp_device {
 	struct mbox_chan *mbox_chan;
 
 	void *ilc;
+
+	struct notifier_block kexec_nb;
 };
 
 /**
@@ -321,6 +327,23 @@ static void set_mcore_ch(struct qmp_mbox *mbox, u32 state)
 	iowrite32(state, mbox->desc + offset);
 }
 
+static void qmp_kdbg(struct qmp_mbox *mbox, const char *where)
+{
+	struct mbox_desc d;
+
+	if (!dby_kdbg_on)
+		return;
+	memcpy_fromio(&d, mbox->desc, sizeof(d));
+	pr_info("dby_kdbg: qmp %s: state %d irq %u/%u magic %x\n", where,
+		mbox->local_state, mbox->mdev->rx_irq_count,
+		mbox->mdev->tx_irq_count, d.magic);
+	pr_info("dby_kdbg: qmp aop link %x ack %x ch %x ack %x, us link %x ack %x ch %x ack %x\n",
+		d.ucore.link_state, d.ucore.link_state_ack,
+		d.ucore.ch_state, d.ucore.ch_state_ack,
+		d.mcore.link_state, d.mcore.link_state_ack,
+		d.mcore.ch_state, d.mcore.ch_state_ack);
+}
+
 /**
  * qmp_startup() - Start qmp mailbox channel for communication. Waits for
  *			remote subsystem to open channel if link is not
@@ -339,6 +362,7 @@ static int qmp_startup(struct mbox_chan *chan)
 
 	ret = wait_for_completion_timeout(&mbox->link_complete,
 					  msecs_to_jiffies(QMP_TOUT_MS));
+	qmp_kdbg(mbox, ret ? "link up" : "link timeout");
 	if (!ret)
 		return -EAGAIN;
 
@@ -544,6 +568,7 @@ static void __qmp_rx_worker(struct qmp_mbox *mbox)
 		return;
 
 	mutex_lock(&mbox->state_lock);
+	qmp_kdbg(mbox, "rx");
 	switch (mbox->local_state) {
 	case LINK_DISCONNECTED:
 		mbox->version.version = desc.version;
@@ -951,6 +976,92 @@ static int qmp_edge_init(struct platform_device *pdev)
 	return 0;
 }
 
+static bool qmp_wait_mcore(struct qmp_mbox *mbox, u32 field, u32 want)
+{
+	u32 ch = offsetof(struct mbox_desc, ucore) +
+		 offsetof(struct channel_desc, ch_state);
+	int i;
+
+	for (i = 0; i < 100; i++) {
+		if (ioread32(mbox->desc + offsetof(struct mbox_desc, mcore) +
+			     field) == want)
+			return true;
+		/* the rx worker is off, answer a remote close here */
+		set_ucore_ch_ack(mbox, ioread32(mbox->desc + ch));
+		usleep_range(1000, 2000);
+	}
+	return false;
+}
+
+/* Send one message without the mailbox framework, the rx worker is off. */
+static bool qmp_kexec_say(struct qmp_mbox *mbox, const char *text)
+{
+	void __iomem *box = mbox->desc + mbox->mcore_mbox_offset;
+	u32 buf[24] = { 0 };	/* 96 bytes, what the clients send */
+	int i;
+
+	strlcpy((char *)buf, text, sizeof(buf));
+	if (sizeof(buf) + sizeof(u32) > mbox->mcore_mbox_size)
+		return false;
+	for (i = 0; i < 100 && ioread32(box); i++)
+		usleep_range(1000, 2000);
+	if (ioread32(box))
+		return false;
+	memcpy32_toio(box + sizeof(u32), buf, sizeof(buf));
+	iowrite32(sizeof(buf), box);
+	ioread32(box);
+	send_irq(mbox->mdev);
+	/* AOP writes 0 when it has read the message */
+	for (i = 0; i < 100 && ioread32(box); i++)
+		usleep_range(1000, 2000);
+	return !ioread32(box);
+}
+
+/*
+ * AOP acks the link only once after its own boot (AOP.HO.2.0, state 1), so
+ * qmp_startup() of the next kernel can never succeed. The loader takes the
+ * AOP clients out of the device tree instead. Tell AOP here what they would
+ * have told it: that the remote processors are up. Then close the channel;
+ * that one AOP does ack, and it can be opened again.
+ */
+static int qmp_kexec_prepare(struct notifier_block *nb, unsigned long ev,
+			     void *p)
+{
+	static const char * const image[] = { "adsp", "cdsp", "slpi", "spss" };
+	struct qmp_device *mdev = container_of(nb, struct qmp_device, kexec_nb);
+	struct qmp_mbox *mbox;
+	char text[96];
+	int i, said = 0;
+	bool ch, clk;
+
+	disable_irq(mdev->rx_irq_line);
+	kthread_flush_worker(&mdev->kworker);
+
+	list_for_each_entry(mbox, &mdev->mboxes, list) {
+		if (mbox->local_state != CHANNEL_CONNECTED) {
+			pr_emerg("kexec: qmp %s is in state %d, left alone\n",
+				 mdev->name, mbox->local_state);
+			continue;
+		}
+		for (i = 0; i < ARRAY_SIZE(image); i++) {
+			snprintf(text, sizeof(text),
+				 "{class: image, res: load_state, name: %s, val: on}",
+				 image[i]);
+			said += qmp_kexec_say(mbox, text);
+		}
+		/* The GMU gets this clock from AOP. Leave it on for good. */
+		clk = qmp_kexec_say(mbox, "{class: clock, res: qdss, val: 1}");
+		set_mcore_ch(mbox, QMP_MBOX_CH_DISCONNECTED);
+		send_irq(mdev);
+		ch = qmp_wait_mcore(mbox,
+				    offsetof(struct channel_desc, ch_state_ack),
+				    QMP_MBOX_CH_DISCONNECTED);
+		pr_emerg("kexec: qmp %s took %d of %zu images, clock %d, closed %d\n",
+			 mdev->name, said, ARRAY_SIZE(image), clk, ch);
+	}
+	return NOTIFY_DONE;
+}
+
 static int qmp_mbox_probe(struct platform_device *pdev)
 {
 	struct device_node *edge_node = pdev->dev.of_node;
@@ -994,6 +1105,9 @@ static int qmp_mbox_probe(struct platform_device *pdev)
 	/* Trigger fake RX in case of missed interrupt */
 	if (of_property_read_bool(edge_node, "qcom,early-boot"))
 		qmp_irq_handler(0, mdev);
+
+	mdev->kexec_nb.notifier_call = qmp_kexec_prepare;
+	register_kexec_prepare_notifier(&mdev->kexec_nb);
 
 	return 0;
 }

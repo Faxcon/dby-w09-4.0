@@ -94,6 +94,13 @@ struct aa_secmark {
 	char *label;
 };
 
+/* struct aa_net_compat - pre v8 network rules, socket type bits per family */
+struct aa_net_compat {
+	u16 allow[AF_MAX];
+	u16 audit[AF_MAX];
+	u16 quiet[AF_MAX];
+};
+
 extern struct aa_sfs_entry aa_sfs_entry_network[];
 extern struct aa_sfs_entry aa_sfs_entry_network_compat[];
 

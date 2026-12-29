@@ -113,6 +113,7 @@ struct aa_data {
  * @file: The set of rules governing basic file access and domain transitions
  * @caps: capabilities for the profile
  * @rlimits: rlimits for the profile
+ * @net_compat: pre v8 network rules, NULL if the policy does not have them
  *
  * @dents: dentries for the profiles file entries in apparmorfs
  * @dirname: name of the profile dir in apparmorfs
@@ -157,6 +158,7 @@ struct aa_profile {
 
 	int secmark_count;
 	struct aa_secmark *secmark;
+	struct aa_net_compat *net_compat;
 
 	struct aa_loaddata *rawdata;
 	unsigned char *hash;

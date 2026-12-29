@@ -1263,6 +1263,31 @@ int lcd_kit_panel_post_unprepare(struct dsi_panel *panel)
 	return rc;
 }
 
+/*
+ * The bootloader hands the panel over with its supplies and the backlight chip
+ * on. The next kernel looks for the touch controller, which is inside the
+ * panel, long before it powers the panel up, and never enables the backlight
+ * chip by itself. The picture stays off.
+ */
+void lcd_kit_kexec_prepare(void)
+{
+	uint32_t panel_id = lcd_get_active_panel_id();
+	struct qcom_panel_info *pinfo = lcm_get_panel_info(panel_id);
+	struct dsi_panel *panel;
+	int rc = 0;
+
+	if (!pinfo || !pinfo->display || !pinfo->display->panel)
+		return;
+	panel = pinfo->display->panel;
+
+	mutex_lock(&panel->panel_lock);
+	if (lcm_get_panel_state(panel_id) != LCD_POWER_STATE_ON)
+		rc = lcd_kit_dsi_panel_power_on(panel);
+	mutex_unlock(&panel->panel_lock);
+	pr_emerg("kexec: panel supplies on: %d, backlight chip on: %d\n", rc,
+		 lcd_kit_backlight_kexec_prepare());
+}
+
 static void lcd_kit_completion_init(void)
 {
 	int i;

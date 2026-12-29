@@ -1578,6 +1578,25 @@ i2c_error:
 	return ret;
 }
 
+/* Chip on and set up, brightness 0. Returns 0 if the chip answers. */
+int lcd_kit_backlight_kexec_prepare(void)
+{
+	int ret;
+
+	if (pbacklight_dev == NULL)
+		return -ENODEV;
+	down(&(pbacklight_dev->sem));
+	if (!backlight_init_status)
+		lcd_kit_backlight_enable();
+	ret = lcd_kit_backlight_write_byte(pbacklight_dev,
+		pbacklight_dev->bl_config.bl_lsb_reg_cmd.cmd_reg, 0);
+	if (ret >= 0)
+		ret = lcd_kit_backlight_write_byte(pbacklight_dev,
+			pbacklight_dev->bl_config.bl_msb_reg_cmd.cmd_reg, 0);
+	up(&(pbacklight_dev->sem));
+	return ret < 0 ? ret : 0;
+}
+
 int lcd_kit_backlight_set_aod_dimming()
 {
 	int ret = LCD_KIT_FAIL;

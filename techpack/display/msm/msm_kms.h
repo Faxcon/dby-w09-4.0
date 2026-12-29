@@ -239,4 +239,7 @@ static inline bool msm_needs_vblank_pre_modeset(
 {
 	return (mode->private_flags & MSM_MODE_FLAG_VBLANK_PRE_MODESET);
 }
+void sde_kms_kexec_prepare(struct msm_kms *kms);
+void lcd_kit_kexec_prepare(void);
+
 #endif /* __MSM_KMS_H__ */

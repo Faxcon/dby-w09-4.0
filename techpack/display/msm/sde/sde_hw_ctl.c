@@ -635,6 +635,17 @@ static inline u32 sde_hw_ctl_get_intf_v1(struct sde_hw_ctl *ctx)
 	return intf_active;
 }
 
+/* Forget the interface, returns what was set. The path must be off already. */
+u32 sde_hw_ctl_clear_intf(struct sde_hw_ctl *ctx)
+{
+	struct sde_hw_blk_reg_map *c = &ctx->hw;
+	u32 old = SDE_REG_READ(c, CTL_INTF_ACTIVE);
+
+	SDE_REG_WRITE(c, CTL_INTF_ACTIVE, 0);
+	SDE_REG_WRITE(c, CTL_TOP, 0);
+	return old;
+}
+
 static inline u32 sde_hw_ctl_get_intf(struct sde_hw_ctl *ctx)
 {
 	struct sde_hw_blk_reg_map *c;

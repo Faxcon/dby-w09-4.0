@@ -192,6 +192,8 @@ int lcd_kit_panel_pre_disable(struct dsi_panel *panel);
 int lcd_kit_panel_disable(struct dsi_panel *panel);
 int lcd_kit_panel_unprepare(struct dsi_panel *panel);
 int lcd_kit_panel_post_unprepare(struct dsi_panel *panel);
+void lcd_kit_kexec_prepare(void);
+int lcd_kit_backlight_kexec_prepare(void);
 int lcd_kit_bl_ic_set_backlight(unsigned int bl_level);
 int lcd_kit_update_priority_recovery_backlight(unsigned int bl_level);
 int lcd_kit_dsi_panel_update_backlight(struct dsi_panel *panel,

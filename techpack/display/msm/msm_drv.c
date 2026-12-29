@@ -37,6 +37,7 @@
  * OF THIS SOFTWARE.
  */
 
+#include <linux/kexec.h>
 #include <linux/of_address.h>
 #include <linux/kthread.h>
 #include <uapi/linux/sched/types.h>
@@ -2034,6 +2035,79 @@ static int msm_pdev_remove(struct platform_device *pdev)
 	return 0;
 }
 
+/*
+ * Hand the display over like the bootloader does: panel, link and planes on.
+ * The next kernel then takes it over without resetting the panel, which also
+ * holds the touch controller and its loaded firmware. The planes show plain
+ * black, so nothing is read from memory any more.
+ */
+static bool msm_kexec_keep_display(struct drm_device *dev)
+{
+	struct drm_modeset_acquire_ctx ctx;
+	struct drm_atomic_state *state;
+	struct drm_plane *plane;
+	int ret, count = 0;
+
+	drm_modeset_acquire_init(&ctx, 0);
+	state = drm_atomic_state_alloc(dev);
+	if (!state) {
+		drm_modeset_acquire_fini(&ctx);
+		return false;
+	}
+	state->acquire_ctx = &ctx;
+retry:
+	count = 0;
+	ret = drm_modeset_lock_all_ctx(dev, &ctx);
+	if (ret)
+		goto check;
+
+	drm_for_each_plane(plane, dev) {
+		struct drm_plane_state *ps;
+		int i;
+
+		if (!plane->state || !plane->state->fb || !plane->state->crtc ||
+		    !plane->state->crtc->state->active)
+			continue;
+		ps = drm_atomic_get_plane_state(state, plane);
+		if (IS_ERR(ps)) {
+			ret = PTR_ERR(ps);
+			goto check;
+		}
+		ret = -ENOENT;
+		for (i = 0; i < plane->base.properties->count; i++) {
+			struct drm_property *prop =
+				plane->base.properties->properties[i];
+
+			if (strcmp(prop->name, "color_fill"))
+				continue;
+			ret = plane->funcs->atomic_set_property(plane, ps, prop,
+								BIT(31));
+			break;
+		}
+		if (ret)
+			goto check;
+		count++;
+	}
+	if (count)
+		ret = drm_atomic_commit(state);
+check:
+	if (ret == -EDEADLK) {
+		drm_atomic_state_clear(state);
+		drm_modeset_backoff(&ctx);
+		goto retry;
+	}
+	drm_atomic_state_put(state);
+	drm_modeset_drop_locks(&ctx);
+	drm_modeset_acquire_fini(&ctx);
+
+	if (count && !ret) {
+		msleep(100);	/* a few frames, the old buffers are out */
+		pm_runtime_get_sync(dev->dev);
+	}
+	pr_emerg("kexec: display stays on, %d black planes: %d\n", count, ret);
+	return count && !ret;
+}
+
 static void msm_pdev_shutdown(struct platform_device *pdev)
 {
 	struct drm_device *ddev = platform_get_drvdata(pdev);
@@ -2050,7 +2124,18 @@ static void msm_pdev_shutdown(struct platform_device *pdev)
 		return;
 	}
 
+	if (kexec_in_progress && msm_kexec_keep_display(ddev)) {
+		priv->shutdown_in_progress = true;
+		return;
+	}
+
 	msm_lastclose(ddev);
+	if (kexec_in_progress && priv->kms) {
+		sde_kms_kexec_prepare(priv->kms);
+#ifdef CONFIG_LCD_KIT_DRIVER
+		lcd_kit_kexec_prepare();
+#endif
+	}
 
 	/* set this after lastclose to allow kickoff from lastclose */
 	priv->shutdown_in_progress = true;

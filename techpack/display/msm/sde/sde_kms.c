@@ -2575,6 +2575,34 @@ static int _sde_kms_update_planes_for_cont_splash(struct sde_kms *sde_kms,
 	return 0;
 }
 
+/*
+ * The display is off now, but the control paths still name their interface.
+ * The next kernel would take that for a picture left on by the bootloader
+ * (see sde_rm_cont_splash_res_init) and skip the panel power up.
+ */
+void sde_kms_kexec_prepare(struct msm_kms *kms)
+{
+	struct sde_kms *sde_kms = to_sde_kms(kms);
+	struct sde_rm_hw_iter iter;
+	int rc = pm_runtime_get_sync(sde_kms->dev->dev);
+
+	if (rc < 0) {
+		pr_emerg("kexec: display power on failed %d\n", rc);
+		return;
+	}
+	sde_rm_init_hw_iter(&iter, 0, SDE_HW_BLK_CTL);
+	while (sde_rm_get_hw(&sde_kms->rm, &iter)) {
+		struct sde_hw_ctl *ctl = to_sde_hw_ctl(iter.hw);
+		u32 old = sde_hw_ctl_clear_intf(ctl);
+
+		if (old)
+			pr_emerg("kexec: display path %d had intf %x\n",
+				 ctl->idx - CTL_0, old);
+	}
+	wmb();	/* before the jump */
+	pr_emerg("kexec: display is off\n");
+}
+
 static int sde_kms_cont_splash_config(struct msm_kms *kms)
 {
 	void *display;

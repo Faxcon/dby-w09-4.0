@@ -531,4 +531,6 @@ struct sde_hw_ctl *sde_hw_ctl_init(enum sde_ctl idx,
  */
 void sde_hw_ctl_destroy(struct sde_hw_ctl *ctx);
 
+u32 sde_hw_ctl_clear_intf(struct sde_hw_ctl *ctx);
+
 #endif /*_SDE_HW_CTL_H */

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /* Copyright (c) 2012-2018, The Linux Foundation. All rights reserved. */
 
+#include <linux/kexec.h>
+#include <linux/notifier.h>
 #include <linux/bitmap.h>
 #include <linux/delay.h>
 #include <linux/err.h>
@@ -480,6 +482,8 @@ static void qpnpint_spmi_read(struct irq_data *d, u8 reg, void *buf, size_t len)
 		dev_err_ratelimited(&pmic_arb->spmic->dev, "failed irqchip transaction on %x\n",
 				    d->irq);
 }
+
+static struct spmi_pmic_arb *kexec_pmic_arb;
 
 static void cleanup_irq(struct spmi_pmic_arb *pmic_arb, u16 apid, int id)
 {
@@ -1173,6 +1177,53 @@ static const struct irq_domain_ops pmic_arb_irq_domain_ops = {
 	.activate	= qpnpint_irq_domain_activate,
 };
 
+/*
+ * The next kernel takes the summary interrupt before it knows a single PMIC
+ * interrupt. One that is still enabled then can keep it in the handler for
+ * good. Turn them all off, as after a reset; whoever needs one enables it.
+ */
+static int pmic_arb_kexec_prepare(struct notifier_block *nb, unsigned long ev,
+				  void *p)
+{
+	struct spmi_pmic_arb *pmic_arb = kexec_pmic_arb;
+	const struct pmic_arb_ver_ops *ver_ops = pmic_arb->ver_ops;
+	int apid, off = 0, failed = 0;
+	u8 all = 0xff;
+
+	irq_set_chained_handler_and_data(pmic_arb->irq, NULL, NULL);
+
+	for (apid = pmic_arb->min_apid; apid <= pmic_arb->max_apid; apid++) {
+		u16 ppid = pmic_arb->apid_data[apid].ppid;
+		u8 sid = ppid >> 8;
+		u16 base = (ppid & 0xff) << 8;
+
+		if (pmic_arb->apid_data[apid].irq_ee != pmic_arb->ee)
+			continue;
+		if (readl_relaxed(ver_ops->acc_enable(pmic_arb, apid)) &
+		    SPMI_PIC_ACC_ENABLE_BIT) {
+			off++;
+			if (pmic_arb_write_cmd(pmic_arb->spmic,
+					SPMI_CMD_EXT_WRITEL, sid,
+					base + QPNPINT_REG_EN_CLR, &all, 1) ||
+			    pmic_arb_write_cmd(pmic_arb->spmic,
+					SPMI_CMD_EXT_WRITEL, sid,
+					base + QPNPINT_REG_LATCHED_CLR, &all, 1))
+				failed++;
+			writel_relaxed(0, ver_ops->acc_enable(pmic_arb, apid));
+		}
+		writel_relaxed(0xff, ver_ops->irq_clear(pmic_arb, apid));
+	}
+	mb();	/* before the jump */
+	pr_emerg("kexec: pmic interrupts off in %d blocks, %d failed\n", off,
+		 failed);
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block pmic_arb_kexec_nb = {
+	.notifier_call	= pmic_arb_kexec_prepare,
+	.priority	= INT_MIN,	/* last */
+};
+
 static int spmi_pmic_arb_probe(struct platform_device *pdev)
 {
 	struct spmi_pmic_arb *pmic_arb;
@@ -1334,6 +1385,11 @@ static int spmi_pmic_arb_probe(struct platform_device *pdev)
 	err = spmi_controller_add(ctrl);
 	if (err)
 		goto err_domain_remove;
+
+	if (!kexec_pmic_arb) {
+		kexec_pmic_arb = pmic_arb;
+		register_kexec_prepare_notifier(&pmic_arb_kexec_nb);
+	}
 
 	return 0;
 

@@ -3,6 +3,7 @@
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/dby_lsm.h>
 #include <linux/clk.h>
 #include <linux/compat.h>
 #include <linux/device.h>
@@ -6474,6 +6475,17 @@ static ssize_t ipa3_write(struct file *file, const char __user *buf,
 		IPAERR("not load FW again\n");
 		return count;
 	}
+
+#if defined(CONFIG_KEXEC) && defined(CONFIG_DBY_LSM_WARM_FLAG)
+	/*
+	 * The recovery has no use for IPA. Once started, its event rings stay
+	 * allocated across kexec and the next kernel cannot set IPA up.
+	 */
+	if (!dby_lsm_ubuntu_touch()) {
+		pr_info("IPA is left off in the recovery, for kexec\n");
+		return count;
+	}
+#endif
 
 	/* Schedule WQ to load ipa-fws */
 	ipa3_ctx->fw_loaded = true;

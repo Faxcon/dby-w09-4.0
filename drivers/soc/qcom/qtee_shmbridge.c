@@ -5,6 +5,8 @@
  * Copyright (c) 2019,2021, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/kexec.h>
+#include <linux/notifier.h>
 #include <linux/module.h>
 #include <linux/device.h>
 #include <linux/slab.h>
@@ -337,6 +339,34 @@ EXPORT_SYMBOL(qtee_shmbridge_free_shm);
  * shared memory bridge initialization
  *
  */
+/*
+ * The hypervisor keeps the bridges across kexec and refuses to give memory
+ * under one to another VM. The next kernel may place its pools differently,
+ * the ADSP heap could land on our secure app heap.
+ */
+static int qtee_shmbridge_kexec_prepare(struct notifier_block *nb,
+					unsigned long ev, void *p)
+{
+	struct bridge_list_entry *entry;
+	int count = 0;
+
+	while (!list_empty(&bridge_list_head.head)) {
+		entry = list_first_entry(&bridge_list_head.head,
+					 struct bridge_list_entry, list);
+		if (qtee_shmbridge_deregister(entry->handle))
+			break;
+		count++;
+	}
+	pr_emerg("kexec: %d shared memory bridges removed, all: %d\n", count,
+		 list_empty(&bridge_list_head.head));
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block qtee_shmbridge_kexec_nb = {
+	.notifier_call	= qtee_shmbridge_kexec_prepare,
+	.priority	= -10,	/* the other secure calls still need them */
+};
+
 static int __init qtee_shmbridge_init(void)
 {
 	int ret = 0;
@@ -399,6 +429,7 @@ static int __init qtee_shmbridge_init(void)
 
 	pr_debug("qtee shmbridge registered default bridge with size %d bytes\n",
 			DEFAULT_BRIDGE_SIZE);
+	register_kexec_prepare_notifier(&qtee_shmbridge_kexec_nb);
 
 	return 0;
 

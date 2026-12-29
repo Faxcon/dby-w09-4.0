@@ -339,6 +339,14 @@ extern note_buf_t __percpu *crash_notes;
 /* flag to track if kexec reboot is in progress */
 extern bool kexec_in_progress;
 
+/*
+ * Called by kernel_kexec() after device_shutdown(), with all CPUs and
+ * interrupts still on. For state that the next kernel expects from the
+ * bootloader and that a normal reset would restore.
+ */
+struct notifier_block;
+int register_kexec_prepare_notifier(struct notifier_block *nb);
+
 int crash_shrink_memory(unsigned long new_size);
 size_t crash_get_memory_size(void);
 void crash_free_reserved_phys_range(unsigned long begin, unsigned long end);
@@ -400,6 +408,11 @@ static inline void crash_kexec(struct pt_regs *regs) { }
 static inline int kexec_should_crash(struct task_struct *p) { return 0; }
 static inline int kexec_crash_loaded(void) { return 0; }
 #define kexec_in_progress false
+struct notifier_block;
+static inline int register_kexec_prepare_notifier(struct notifier_block *nb)
+{
+	return 0;
+}
 #endif /* CONFIG_KEXEC_CORE */
 
 #endif /* !defined(__ASSEBMLY__) */

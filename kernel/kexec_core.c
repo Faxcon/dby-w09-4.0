@@ -14,6 +14,7 @@
 #include <linux/slab.h>
 #include <linux/fs.h>
 #include <linux/kexec.h>
+#include <linux/notifier.h>
 #include <linux/mutex.h>
 #include <linux/list.h>
 #include <linux/highmem.h>
@@ -1112,6 +1113,14 @@ static int __init crash_notes_memory_init(void)
 subsys_initcall(crash_notes_memory_init);
 
 
+static BLOCKING_NOTIFIER_HEAD(kexec_prepare_list);
+
+int register_kexec_prepare_notifier(struct notifier_block *nb)
+{
+	return blocking_notifier_chain_register(&kexec_prepare_list, nb);
+}
+EXPORT_SYMBOL_GPL(register_kexec_prepare_notifier);
+
 /*
  * Move into place and start executing a preloaded standalone
  * executable.  If nothing was preloaded return an error.
@@ -1161,6 +1170,7 @@ int kernel_kexec(void)
 	{
 		kexec_in_progress = true;
 		kernel_restart_prepare(NULL);
+		blocking_notifier_call_chain(&kexec_prepare_list, 0, NULL);
 		migrate_to_reboot_cpu();
 
 		/*

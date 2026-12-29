@@ -711,6 +711,14 @@ static void apparmor_bprm_committed_creds(struct linux_binprm *bprm)
 	return;
 }
 
+static void apparmor_cred_getsecid(const struct cred *cred, u32 *secid)
+{
+	struct aa_label *label = aa_get_newest_cred_label(cred);
+
+	*secid = label->secid;
+	aa_put_label(label);
+}
+
 static void apparmor_task_getsecid(struct task_struct *p, u32 *secid)
 {
 	struct aa_label *label = aa_get_task_label(p);
@@ -1351,6 +1359,7 @@ static struct security_hook_list apparmor_hooks[] __lsm_ro_after_init = {
 	LSM_HOOK_INIT(cred_free, apparmor_cred_free),
 	LSM_HOOK_INIT(cred_prepare, apparmor_cred_prepare),
 	LSM_HOOK_INIT(cred_transfer, apparmor_cred_transfer),
+	LSM_HOOK_INIT(cred_getsecid, apparmor_cred_getsecid),
 
 	LSM_HOOK_INIT(bprm_set_creds, apparmor_bprm_set_creds),
 	LSM_HOOK_INIT(bprm_committing_creds, apparmor_bprm_committing_creds),

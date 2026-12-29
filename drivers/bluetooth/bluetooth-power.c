@@ -85,7 +85,6 @@ enum power_src_pos {
 static int bt_power_src_status[BT_POWER_SRC_SIZE];
 static struct bluetooth_power_platform_data *bt_power_pdata;
 static struct platform_device *btpdev;
-static bool previous;
 static int pwr_state;
 struct class *bt_class;
 static int bt_major;
@@ -715,19 +714,14 @@ out:
 	return rc;
 }
 
+/*
+ * The Bluetooth HAL owns the power of the chip, through BT_CMD_PWR_CTRL. A
+ * Linux desktop blocks every Bluetooth switch at once, this one included, and
+ * cutting the power here kills the HAL. Only keep the state.
+ */
 static int bluetooth_toggle_radio(void *data, bool blocked)
 {
-	int ret = 0;
-	int (*power_control)(int enable);
-
-	power_control =
-		((struct bluetooth_power_platform_data *)data)->bt_power_setup;
-
-	if (previous != blocked)
-		ret = (*power_control)(!blocked);
-	if (!ret)
-		previous = blocked;
-	return ret;
+	return 0;
 }
 
 static const struct rfkill_ops bluetooth_power_rfkill_ops = {
@@ -782,7 +776,6 @@ static int bluetooth_power_rfkill_probe(struct platform_device *pdev)
 
 	/* force Bluetooth off during init to allow for user control */
 	rfkill_init_sw_state(rfkill, 1);
-	previous = true;
 
 	ret = rfkill_register(rfkill);
 	if (ret) {

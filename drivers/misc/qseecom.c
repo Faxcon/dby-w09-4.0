@@ -7,6 +7,8 @@
 
 #define pr_fmt(fmt) "QSEECOM: %s: " fmt, __func__
 
+#include <linux/kexec.h>
+#include <linux/notifier.h>
 #include <linux/kernel.h>
 #include <linux/slab.h>
 #include <linux/module.h>
@@ -9554,6 +9556,43 @@ static void qseecom_deregister_shmbridge(void)
 	qtee_shmbridge_deregister(qseecom.ta_bridge_handle);
 }
 
+/*
+ * Processes are not ended before kexec. TrustZone would keep their listeners,
+ * and refuse the same ids to the next kernel.
+ */
+static int qseecom_kexec_prepare(struct notifier_block *nb, unsigned long ev,
+				 void *p)
+{
+	struct qseecom_registered_listener_list *svc;
+	struct qseecom_unregister_listener_ireq req;
+	struct qseecom_command_scm_resp resp;
+	int ret, count = 0, failed = 0;
+
+	mutex_lock(&listener_access_lock);
+	mutex_lock(&app_access_lock);
+	list_for_each_entry(svc, &qseecom.registered_listener_list_head, list) {
+		req.qsee_cmd_id = QSEOS_DEREGISTER_LISTENER;
+		req.listener_id = svc->svc.listener_id;
+		resp.result = QSEOS_RESULT_INCOMPLETE;
+		ret = qseecom_scm_call(SCM_SVC_TZSCHEDULER, 1, &req,
+				       sizeof(req), &resp, sizeof(resp));
+		count++;
+		if (ret || resp.result != QSEOS_RESULT_SUCCESS) {
+			failed++;
+			pr_emerg("kexec: listener %u stays: %d %d\n",
+				 svc->svc.listener_id, ret, resp.result);
+		}
+	}
+	mutex_unlock(&app_access_lock);
+	mutex_unlock(&listener_access_lock);
+	pr_emerg("kexec: %d secure listeners, %d failed\n", count, failed);
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block qseecom_kexec_nb = {
+	.notifier_call = qseecom_kexec_prepare,
+};
+
 static int qseecom_probe(struct platform_device *pdev)
 {
 	int rc;
@@ -9595,6 +9634,7 @@ static int qseecom_probe(struct platform_device *pdev)
 		goto exit_stop_kthreads;
 
 	atomic_set(&qseecom.qseecom_state, QSEECOM_STATE_READY);
+	register_kexec_prepare_notifier(&qseecom_kexec_nb);
 	return 0;
 
 exit_stop_kthreads:

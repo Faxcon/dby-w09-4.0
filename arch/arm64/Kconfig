@@ -1144,6 +1144,13 @@ config KEXEC
 	  but it is independent of the system firmware.   And like a reboot
 	  you can start any kernel with it, not just Linux.
 
+config DBY_KEXEC_DEBUG
+	bool "DBY-W09 boot log for kernels started through kexec"
+	depends on KEXEC
+	help
+	  With dby.kdbg on the command line, write the kernel log to the
+	  ramoops console zone from early boot on. For test kernels only.
+
 config CRASH_DUMP
 	bool "Build kdump crash kernel"
 	help

@@ -178,13 +178,18 @@ wlan_cfg80211_nla_parse_nested(struct nlattr *tb[],
 	return nla_parse_nested(tb, maxtype, nla, policy);
 }
 #else
+/*
+ * nla_parse() and nla_parse_nested() validate strictly since the netlink
+ * policy backport: attributes without a policy, or above maxtype, are
+ * refused. The vendor commands rely on the old behaviour.
+ */
 static inline int wlan_cfg80211_nla_parse(struct nlattr **tb,
 					  int maxtype,
 					  const struct nlattr *head,
 					  int len,
 					  const struct nla_policy *policy)
 {
-	return nla_parse(tb, maxtype, head, len, policy, NULL);
+	return nla_parse_deprecated(tb, maxtype, head, len, policy, NULL);
 }
 
 static inline int
@@ -193,7 +198,7 @@ wlan_cfg80211_nla_parse_nested(struct nlattr *tb[],
 			       const struct nlattr *nla,
 			       const struct nla_policy *policy)
 {
-	return nla_parse_nested(tb, maxtype, nla, policy, NULL);
+	return nla_parse_nested_deprecated(tb, maxtype, nla, policy, NULL);
 }
 #endif
 #define nla_parse(...) (obsolete, use wlan_cfg80211_nla_parse)

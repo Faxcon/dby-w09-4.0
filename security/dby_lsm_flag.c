@@ -10,6 +10,7 @@
 
 #define pr_fmt(fmt) "dby_lsm: " fmt
 
+#include <linux/dby_lsm.h>
 #include <linux/init.h>
 #include <linux/io.h>
 #include <linux/kernel.h>
@@ -40,6 +41,12 @@ extern char *lsm_names;
 
 static const char *dby_lsm_last_reason = "none";
 static struct dby_lsm_flag *dby_lsm_va;
+static bool dby_lsm_apparmor;
+
+bool dby_lsm_ubuntu_touch(void)
+{
+	return dby_lsm_apparmor;
+}
 
 static inline void dby_lsm_flush(void *addr, size_t len)
 {
@@ -99,6 +106,7 @@ const char * __init dby_lsm_flag_early_pick(void)
 	if (dby_lsm_flag_valid(&copy) && copy.target == DBY_LSM_TARGET_APPARMOR) {
 		pick = "apparmor";
 		dby_lsm_last_reason = "warm-flag-apparmor";
+		dby_lsm_apparmor = true;
 		pr_info("warm flag matched: selecting apparmor\n");
 	} else if (copy.magic1 == DBY_LSM_MAGIC1) {
 		dby_lsm_last_reason = "warm-flag-invalid";

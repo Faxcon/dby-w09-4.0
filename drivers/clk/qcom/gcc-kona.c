@@ -5,6 +5,8 @@
 
 #define pr_fmt(fmt) "clk: %s: " fmt, __func__
 
+#include <linux/kexec.h>
+#include <linux/notifier.h>
 #include <linux/bitops.h>
 #include <linux/clk.h>
 #include <linux/clk-provider.h>
@@ -4368,6 +4370,24 @@ static const struct of_device_id gcc_kona_match_table[] = {
 };
 MODULE_DEVICE_TABLE(of, gcc_kona_match_table);
 
+/*
+ * msm_bus programs the QoS registers of the UFS card port at boot without
+ * asking for this clock: the bootloader leaves it on. We turned it off as
+ * unused, and with the clock off the access hangs the CPU.
+ */
+static int gcc_kona_kexec_prepare(struct notifier_block *nb, unsigned long ev,
+				  void *p)
+{
+	int ret = clk_prepare_enable(gcc_aggre_ufs_card_axi_clk.clkr.hw.clk);
+
+	pr_emerg("kexec: ufs card bus clock on: %d\n", ret);
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block gcc_kona_kexec_nb = {
+	.notifier_call = gcc_kona_kexec_prepare,
+};
+
 static int gcc_kona_probe(struct platform_device *pdev)
 {
 	struct regmap *regmap;
@@ -4415,6 +4435,7 @@ static int gcc_kona_probe(struct platform_device *pdev)
 		return ret;
 	}
 
+	register_kexec_prepare_notifier(&gcc_kona_kexec_nb);
 	dev_info(&pdev->dev, "Registered GCC clocks\n");
 	return ret;
 }

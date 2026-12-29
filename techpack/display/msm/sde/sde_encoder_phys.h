@@ -24,8 +24,6 @@
 /* wait for at most 2 vsync for lowest refresh rate (24hz) */
 #define KICKOFF_TIMEOUT_MS		84
 #define KICKOFF_TIMEOUT_JIFFIES		msecs_to_jiffies(KICKOFF_TIMEOUT_MS)
-/* Experimental 12 Hz DSI video: two 83.33 ms frames plus margin. */
-#define DSI_VIDEO_KICKOFF_TIMEOUT_MS	200
 
 #define MAX_TE_PROFILE_COUNT		5
 /**
@@ -333,21 +331,6 @@ struct sde_encoder_phys {
 	int vfp_cached;
 	enum frame_trigger_mode_type frame_trigger_mode;
 };
-
-/*
- * Use the longer timeout for DSI video only. cached_mode can already
- * contain the new refresh rate while the previous, slower frame is
- * still completing, so do not select the timeout using cached vrefresh.
- */
-static inline unsigned int sde_encoder_phys_kickoff_timeout_ms(
-		const struct sde_encoder_phys *phys)
-{
-	if (phys->intf_mode == INTF_MODE_VIDEO && phys->hw_intf &&
-	    phys->hw_intf->cap && phys->hw_intf->cap->type == INTF_DSI)
-		return DSI_VIDEO_KICKOFF_TIMEOUT_MS;
-
-	return KICKOFF_TIMEOUT_MS;
-}
 
 static inline int sde_encoder_phys_inc_pending(struct sde_encoder_phys *phys)
 {

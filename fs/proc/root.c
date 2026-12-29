@@ -43,12 +43,11 @@ static int proc_set_super(struct super_block *sb, void *data)
 }
 
 enum {
-	Opt_gid, Opt_hidepid, Opt_hidepid_str, Opt_err,
+	Opt_gid, Opt_hidepid, Opt_err,
 };
 
 static const match_table_t tokens = {
 	{Opt_hidepid, "hidepid=%u"},
-	{Opt_hidepid_str, "hidepid=%s"},
 	{Opt_gid, "gid=%u"},
 	{Opt_err, NULL},
 };
@@ -84,20 +83,6 @@ static int proc_parse_options(char *options, struct pid_namespace *pid)
 				return 0;
 			}
 			pid->hide_pid = option;
-			break;
-		case Opt_hidepid_str:
-			/* names used by newer kernels and by systemd */
-			if (!strcmp(args[0].from, "off"))
-				pid->hide_pid = HIDEPID_OFF;
-			else if (!strcmp(args[0].from, "noaccess"))
-				pid->hide_pid = HIDEPID_NO_ACCESS;
-			else if (!strcmp(args[0].from, "invisible"))
-				pid->hide_pid = HIDEPID_INVISIBLE;
-			else {
-				pr_err("proc: unknown hidepid value \"%s\"\n",
-				       args[0].from);
-				return 0;
-			}
 			break;
 		default:
 			pr_err("proc: unrecognized mount option \"%s\" "

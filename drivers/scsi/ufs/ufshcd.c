@@ -37,6 +37,7 @@
  * license terms, and distributes only under these terms.
  */
 
+#include <linux/kexec.h>
 #include <linux/async.h>
 #include <scsi/ufs/ioctl.h>
 #include <linux/nls.h>
@@ -11598,7 +11599,8 @@ int ufshcd_shutdown(struct ufs_hba *hba)
 	if (!hba->is_powered)
 		goto out;
 
-	if (ufshcd_is_ufs_dev_poweroff(hba) && ufshcd_is_link_off(hba))
+	if (!kexec_in_progress && ufshcd_is_ufs_dev_poweroff(hba) &&
+	    ufshcd_is_link_off(hba))
 		goto out;
 
 	pm_runtime_get_sync(hba->dev);
@@ -11619,6 +11621,20 @@ int ufshcd_shutdown(struct ufs_hba *hba)
 	flush_work(&hba->eh_work);
 	/* reqs issued from contexts other than shutdown will fail from now */
 	ufshcd_scsi_unblock_requests(hba);
+	if (kexec_in_progress) {
+		/*
+		 * Leave the device, link, clocks and supplies on, like the
+		 * bootloader does. After a power down the link startup fails
+		 * in the next kernel. sd_shutdown() has flushed the caches and
+		 * no request is left. Holding the link keeps hibern8 and clock
+		 * gating away.
+		 */
+		ufshcd_disable_irq(hba);
+		dev_emerg(hba->dev, "kexec: left on, device mode %d link %d doorbell %x\n",
+			  hba->curr_dev_pwr_mode, hba->uic_link_state,
+			  ufshcd_readl(hba, REG_UTP_TRANSFER_REQ_DOOR_BELL));
+		goto out;
+	}
 	ufshcd_release_all(hba);
 	ret = ufshcd_suspend(hba, UFS_SHUTDOWN_PM);
 out:

@@ -6,8 +6,10 @@
 
 #include <linux/highmem.h>
 #include <linux/kernel.h>
+#include <linux/kexec.h>
 #include <linux/kref.h>
 #include <linux/mutex.h>
+#include <linux/notifier.h>
 #include <linux/scatterlist.h>
 #include <linux/slab.h>
 #include <linux/dma-mapping.h>
@@ -271,6 +273,151 @@ static int batched_hyp_assign(struct sg_table *table, struct scm_desc *desc)
 	return ret;
 }
 
+#ifdef CONFIG_KEXEC_CORE
+/*
+ * Memory that HLOS has assigned to other VMs. The hypervisor keeps these
+ * assignments across kexec, and the next kernel would take the pages for free
+ * RAM and hang on the first access. A reset clears them, so nobody else cares.
+ */
+#define LENT_MAX_VMS	8
+#define LENT_MAX_SIZE	SZ_1G
+
+struct lent_range {
+	struct list_head list;
+	phys_addr_t addr;
+	u64 size;
+	int nr_vms;
+	u32 vms[LENT_MAX_VMS];
+};
+
+static LIST_HEAD(lent_ranges);	/* secure_buffer_mutex */
+
+/* Forget addr..addr+size, splitting what sticks out on either side. */
+static void lent_remove(phys_addr_t addr, u64 size)
+{
+	phys_addr_t end = addr + size;
+	struct lent_range *r, *n, *tail;
+
+	list_for_each_entry_safe(r, n, &lent_ranges, list) {
+		phys_addr_t r_end = r->addr + r->size;
+
+		if (r_end <= addr || r->addr >= end)
+			continue;
+		if (r->addr < addr && r_end > end) {
+			tail = kmemdup(r, sizeof(*r), GFP_ATOMIC);
+			if (tail) {
+				tail->addr = end;
+				tail->size = r_end - end;
+				list_add(&tail->list, &r->list);
+			} else {
+				pr_err("kexec: lost track of assigned memory\n");
+			}
+			r->size = addr - r->addr;
+		} else if (r->addr < addr) {
+			r->size = addr - r->addr;
+		} else if (r_end > end) {
+			r->addr = end;
+			r->size = r_end - end;
+		} else {
+			list_del(&r->list);
+			kfree(r);
+		}
+	}
+}
+
+static void lent_add(phys_addr_t addr, u64 size, int *vms, int nr_vms)
+{
+	struct lent_range *r;
+
+	if (!list_empty(&lent_ranges)) {
+		r = list_last_entry(&lent_ranges, struct lent_range, list);
+		if (r->addr + r->size == addr && r->nr_vms == nr_vms &&
+		    r->size + size <= LENT_MAX_SIZE &&
+		    !memcmp(r->vms, vms, nr_vms * sizeof(*vms))) {
+			r->size += size;
+			return;
+		}
+	}
+
+	r = kzalloc(sizeof(*r), GFP_ATOMIC);
+	if (!r || nr_vms > LENT_MAX_VMS) {
+		pr_err("kexec: lost track of assigned memory\n");
+		kfree(r);
+		return;
+	}
+	r->addr = addr;
+	r->size = size;
+	r->nr_vms = nr_vms;
+	memcpy(r->vms, vms, nr_vms * sizeof(*vms));
+	list_add_tail(&r->list, &lent_ranges);
+}
+
+/* Must hold secure_buffer_mutex */
+static void lent_update(struct sg_table *table, int *dest_vmids,
+			int dest_nelems)
+{
+	bool back = dest_nelems == 1 && dest_vmids[0] == VMID_HLOS;
+	struct scatterlist *sg;
+	int i;
+
+	for_each_sg(table->sgl, sg, table->nents, i) {
+		phys_addr_t addr = page_to_phys(sg_page(sg));
+
+		lent_remove(addr, sg->length);
+		if (!back)
+			lent_add(addr, sg->length, dest_vmids, dest_nelems);
+	}
+}
+
+static int lent_reclaim(struct notifier_block *nb, unsigned long ev, void *p)
+{
+	int hlos = VMID_HLOS;
+	int perm = PERM_READ | PERM_WRITE | PERM_EXEC;
+	unsigned int ranges = 0, failed = 0;
+	struct lent_range *r, *n;
+	u64 bytes = 0;
+	LIST_HEAD(all);
+
+	mutex_lock(&secure_buffer_mutex);
+	list_splice_init(&lent_ranges, &all);
+	mutex_unlock(&secure_buffer_mutex);
+
+	list_for_each_entry_safe(r, n, &all, list) {
+		int ret = hyp_assign_phys(r->addr, r->size, r->vms, r->nr_vms,
+					  &hlos, &perm, 1);
+
+		ranges++;
+		if (ret) {
+			failed++;
+			pr_emerg("kexec: %pa+%#llx stays with VM %u: %d\n",
+				 &r->addr, r->size, r->vms[0], ret);
+		} else {
+			bytes += r->size;
+		}
+		list_del(&r->list);
+		kfree(r);
+	}
+	pr_emerg("kexec: took back %llu KB in %u ranges, %u failed\n",
+		 bytes >> 10, ranges, failed);
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block lent_nb = {
+	.notifier_call = lent_reclaim,
+};
+
+static int __init lent_init(void)
+{
+	return register_kexec_prepare_notifier(&lent_nb);
+}
+core_initcall(lent_init);
+#else
+static inline void lent_update(struct sg_table *table, int *dest_vmids,
+			       int dest_nelems)
+{
+}
+#endif
+
 /*
  *  When -EAGAIN is returned it is safe for the caller to try to call
  *  __hyp_assign_table again.
@@ -339,6 +486,8 @@ static int __hyp_assign_table(struct sg_table *table,
 	trace_hyp_assign_info(source_vm_list, source_nelems, dest_vmids,
 			      dest_perms, dest_nelems);
 	ret = batched_hyp_assign(table, &desc);
+	if (!ret)
+		lent_update(table, dest_vmids, dest_nelems);
 
 	mutex_unlock(&secure_buffer_mutex);
 out_free_dest:

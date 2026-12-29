@@ -441,14 +441,19 @@ int snd_soc_put_volsw_sx(struct snd_kcontrol *kcontrol,
 	int min = mc->min;
 	unsigned int mask = (1U << (fls(min + max) - 1)) - 1;
 	int err = 0;
-	unsigned int val, val_mask, val2 = 0;
+	unsigned int val_mask;
+	int val, val2;
+	int limit = max - min;
+
+	/*
+	 * snd_soc_info_volsw() reports 0..(max - min), and min is negative for
+	 * the Qualcomm digital gains (-84..40), so check against that range.
+	 */
+	if (mc->platform_max && mc->platform_max < max)
+		limit = mc->platform_max - min;
 
 	val = ucontrol->value.integer.value[0];
-	if (mc->platform_max && val > mc->platform_max)
-		return -EINVAL;
-	if (val > max)
-		return -EINVAL;
-	if (val < 0)
+	if (val < 0 || val > limit)
 		return -EINVAL;
 	val_mask = mask << shift;
 	val = (val + min) & mask;
@@ -461,9 +466,7 @@ int snd_soc_put_volsw_sx(struct snd_kcontrol *kcontrol,
 	if (snd_soc_volsw_is_stereo(mc)) {
 		val2 = ucontrol->value.integer.value[1];
 
-		if (mc->platform_max && val2 > mc->platform_max)
-			return -EINVAL;
-		if (val2 > max)
+		if (val2 < 0 || val2 > limit)
 			return -EINVAL;
 
 		val_mask = mask << rshift;

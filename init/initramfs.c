@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
+#include <linux/dby_kexec_debug.h>
 #include <linux/init.h>
 #include <linux/fs.h>
 #include <linux/slab.h>
@@ -322,6 +323,7 @@ static __initdata loff_t wfile_pos;
 
 static int __init do_name(void)
 {
+	dby_kdbg_unpack(collected);
 	state = SkipIt;
 	next_state = Reset;
 
@@ -664,6 +666,7 @@ static int __init populate_rootfs(void)
 		return default_rootfs();
 	}
 
+	dby_kdbg_scan_ram();
 	/* Load the built in initramfs */
 	err = unpack_to_rootfs(__initramfs_start, __initramfs_size);
 	if (err)

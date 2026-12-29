@@ -11,6 +11,7 @@
 
 #define DEBUG		/* Enable initcall_debug */
 
+#include <linux/dby_kexec_debug.h>
 #include <linux/types.h>
 #include <linux/extable.h>
 #include <linux/module.h>
@@ -1178,6 +1179,8 @@ static int __ref kernel_init(void *unused)
 #ifdef CONFIG_HUAWEI_BOOT_TIME
 	log_boot("[INFOR] Kernel_init_done");
 #endif
+
+	dby_kdbg_before_init();
 
 	if (ramdisk_execute_command) {
 		ret = run_init_process(ramdisk_execute_command);

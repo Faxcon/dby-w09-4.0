@@ -3,6 +3,7 @@
  * Copyright (c) 2014-2019, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/dby_kexec_debug.h>
 #include <linux/clk.h>
 #include <linux/device.h>
 #include <linux/init.h>
@@ -967,6 +968,9 @@ static int msm_bus_dev_init_qos(struct device *dev, void *data)
 		goto exit_init_qos;
 	}
 
+	if (dby_kdbg_skip_qos(node_dev->node_info->name))
+		goto exit_init_qos;
+
 	if (node_dev->ap_owned) {
 		struct msm_bus_node_device_type *bus_node_info;
 
@@ -989,8 +993,14 @@ static int msm_bus_dev_init_qos(struct device *dev, void *data)
 				if (bus_node_info->fabdev->bypass_qos_prg)
 					goto exit_init_qos;
 
+				if (dby_kdbg_on)
+					pr_info("dby_kdbg: qos %s: vote\n",
+						node_dev->node_info->name);
 				ret = msm_bus_vote_qos_bcms(node_dev);
 				ret = msm_bus_enable_node_qos_clk(node_dev);
+				if (dby_kdbg_on)
+					pr_info("dby_kdbg: qos %s: clk %d, write\n",
+						node_dev->node_info->name, ret);
 				if (ret < 0) {
 					MSM_BUS_DBG("Can't Enable QoS clk %d\n",
 					node_dev->node_info->id);
@@ -1004,6 +1014,9 @@ static int msm_bus_dev_init_qos(struct device *dev, void *data)
 					bus_node_info->fabdev->base_offset,
 					bus_node_info->fabdev->qos_off,
 					bus_node_info->fabdev->qos_freq);
+				if (dby_kdbg_on)
+					pr_info("dby_kdbg: qos %s: done\n",
+						node_dev->node_info->name);
 				ret = msm_bus_disable_node_qos_clk(node_dev);
 				ret = msm_bus_rm_vote_qos_bcms(node_dev);
 				node_dev->node_info->defer_qos = false;
@@ -1866,6 +1879,8 @@ static int msm_bus_device_probe(struct platform_device *pdev)
 		}
 	}
 
+	if (dby_kdbg_on)
+		pr_info("dby_kdbg: msm_bus nodes ready\n");
 	ret = bus_for_each_dev(&msm_bus_type, NULL, NULL,
 						msm_bus_setup_dev_conn);
 	if (ret) {

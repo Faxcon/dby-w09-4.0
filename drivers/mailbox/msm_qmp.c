@@ -1018,6 +1018,14 @@ static bool qmp_kexec_say(struct qmp_mbox *mbox, const char *text)
 }
 
 /*
+ * With this set the channel stays open across kexec. Only for a kernel that
+ * does not take the acks of AOP back in init_mcore_state(): it finds the link
+ * up, closes and opens the channel itself, and all AOP clients work.
+ */
+static bool kexec_keep_link;
+module_param(kexec_keep_link, bool, 0644);
+
+/*
  * AOP acks the link only once after its own boot (AOP.HO.2.0, state 1), so
  * qmp_startup() of the next kernel can never succeed. The loader takes the
  * AOP clients out of the device tree instead. Tell AOP here what they would
@@ -1041,6 +1049,17 @@ static int qmp_kexec_prepare(struct notifier_block *nb, unsigned long ev,
 		if (mbox->local_state != CHANNEL_CONNECTED) {
 			pr_emerg("kexec: qmp %s is in state %d, left alone\n",
 				 mdev->name, mbox->local_state);
+			continue;
+		}
+		if (kexec_keep_link) {
+			void __iomem *box = mbox->desc +
+					    mbox->mcore_mbox_offset;
+
+			/* let AOP finish the last message */
+			for (i = 0; i < 100 && ioread32(box); i++)
+				usleep_range(1000, 2000);
+			pr_emerg("kexec: qmp %s link kept, box %x\n",
+				 mdev->name, ioread32(box));
 			continue;
 		}
 		for (i = 0; i < ARRAY_SIZE(image); i++) {

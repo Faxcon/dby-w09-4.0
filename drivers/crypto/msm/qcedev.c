@@ -5,6 +5,8 @@
  * Copyright (c) 2010-2020, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/delay.h>
+#include <linux/kexec.h>
 #include <linux/mman.h>
 #include <linux/module.h>
 #include <linux/device.h>
@@ -12,6 +14,7 @@
 #include <linux/platform_device.h>
 #include <linux/dma-mapping.h>
 #include <linux/kernel.h>
+#include <linux/notifier.h>
 #include <linux/dmapool.h>
 #include <linux/interrupt.h>
 #include <linux/spinlock.h>
@@ -2431,10 +2434,46 @@ err:
 	return rc;
 }
 
+/*
+ * The next kernel refuses a BAM pipe that is still enabled. Close ours before
+ * kexec, the way suspend of qcrypto does. The registers need the bus vote.
+ */
+static int qcedev_kexec_prepare(struct notifier_block *nb, unsigned long ev,
+				void *p)
+{
+	struct qcedev_control *podev = &qce_dev[0];
+	bool on;
+	int i, rc = 0;
+
+	if (!podev->qce)
+		return NOTIFY_DONE;
+
+	for (i = 0; i < 100 && READ_ONCE(podev->high_bw_req_count); i++)
+		usleep_range(1000, 2000);
+
+	mutex_lock(&qcedev_sent_bw_req);
+	on = podev->high_bw_req_count;
+	if (!on)
+		rc = qcedev_control_clocks(podev, true);
+	if (!rc) {
+		qce_pm_table.suspend(podev->qce);
+		if (!on)
+			qcedev_control_clocks(podev, false);
+	}
+	mutex_unlock(&qcedev_sent_bw_req);
+	pr_emerg("kexec: qcedev pipes closed: %d, busy %d\n", rc, on);
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block qcedev_kexec_nb = {
+	.notifier_call = qcedev_kexec_prepare,
+};
+
 static int qcedev_init(void)
 {
 	_qcedev_debug_init();
 
+	register_kexec_prepare_notifier(&qcedev_kexec_nb);
 	return platform_driver_register(&qcedev_plat_driver);
 }
 

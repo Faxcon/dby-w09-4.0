@@ -5,7 +5,10 @@
  * Copyright (c) 2010-2020, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/delay.h>
+#include <linux/kexec.h>
 #include <linux/module.h>
+#include <linux/notifier.h>
 #include <linux/clk.h>
 #include <linux/cpu.h>
 #include <linux/types.h>
@@ -5544,6 +5547,53 @@ err:
 	return rc;
 }
 
+/*
+ * The next kernel refuses a BAM pipe that is still enabled. Close ours before
+ * kexec, the way suspend does. The registers need the bus vote.
+ */
+static int qcrypto_kexec_prepare(struct notifier_block *nb, unsigned long ev,
+				 void *p)
+{
+	struct crypto_priv *cp = &qcrypto_dev;
+	struct crypto_engine *pengine;
+	unsigned long flags;
+	int i, rc;
+
+	mutex_lock(&cp->engine_lock);
+	list_for_each_entry(pengine, &cp->engine_list, elist) {
+		del_timer_sync(&pengine->bw_reaper_timer);
+		cancel_work_sync(&pengine->bw_reaper_ws);
+		cancel_work_sync(&pengine->bw_allocate_ws);
+		/* from here on new requests only wait in the queue */
+		spin_lock_irqsave(&cp->lock, flags);
+		pengine->bw_state = BUS_SUSPENDED;
+		spin_unlock_irqrestore(&cp->lock, flags);
+		for (i = 0; i < 100 && atomic_read(&pengine->req_count); i++)
+			usleep_range(1000, 2000);
+
+		rc = -ENODEV;
+		if (pengine->bus_scale_handle)
+			rc = msm_bus_scale_client_update_request(
+					pengine->bus_scale_handle, 1);
+		if (!rc)
+			rc = qce_enable_clk(pengine->qce);
+		if (!rc) {
+			qce_pm_table.suspend(pengine->qce);
+			qce_disable_clk(pengine->qce);
+			msm_bus_scale_client_update_request(
+					pengine->bus_scale_handle, 0);
+		}
+		pr_emerg("kexec: qcrypto pipes closed: %d, busy %d\n", rc,
+			 atomic_read(&pengine->req_count));
+	}
+	mutex_unlock(&cp->engine_lock);
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block qcrypto_kexec_nb = {
+	.notifier_call = qcrypto_kexec_prepare,
+};
+
 static int __init _qcrypto_init(void)
 {
 	struct crypto_priv *pcp = &qcrypto_dev;
@@ -5567,6 +5617,7 @@ static int __init _qcrypto_init(void)
 	pcp->scheduled_eng = NULL;
 	pcp->ce_req_proc_sts = IN_PROGRESS;
 	crypto_init_queue(&pcp->req_queue, MSM_QCRYPTO_REQ_QUEUE_LENGTH);
+	register_kexec_prepare_notifier(&qcrypto_kexec_nb);
 	return platform_driver_register(&__qcrypto);
 }
 

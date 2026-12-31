@@ -370,6 +370,22 @@ void dsi_drm_send_dfps_cmd(struct dsi_bridge *c_bridge,
                 panel_id = SECONDARY_PANEL;
 				
 	d_info = lcd_kit_get_disp_info(panel_id);
+
+	/* The panel cannot take commands before the first mode set: keep it */
+	if (fps_rate && !display->panel->cur_mode) {
+		DSI_INFO("switch fps: %d after the first frame\n", fps_rate);
+		display->splash_fps_cmd = fps_rate;
+		sde_cstate->property_values[CUST_CRTC_PROP_SWITCH_FPS].value = 0;
+		return;
+	}
+	if (!fps_rate && display->splash_fps_cmd &&
+	    !crtc_state->active_changed &&
+	    dsi_display_splash_mode_pending(display)) {
+		if (display->splash_fps_cmd == crtc_state->mode.vrefresh)
+			fps_rate = display->splash_fps_cmd;
+		display->splash_fps_cmd = 0;
+	}
+
 	if (fps_rate) {
 		sde_cstate->property_values[CUST_CRTC_PROP_SWITCH_FPS].value = 0;
 		mutex_lock(&c_bridge->display->display_lock);
@@ -506,6 +522,16 @@ static bool dsi_bridge_mode_fixup(struct drm_bridge *bridge,
 				dsi_mode.pixel_clk_khz,
 				dsi_mode.panel_mode);
 		}
+		/*
+		 * The mode is the one of the first frame, but it was not
+		 * programmed: switch to it like to a new refresh rate.
+		 */
+		if (dsi_display_splash_mode_pending(display) &&
+			!crtc_state->active_changed &&
+			(dsi_mode.panel_mode == cur_dsi_mode.panel_mode) &&
+			!(dsi_mode.dsi_mode_flags & DSI_MODE_FLAG_DYN_CLK))
+			dsi_mode.dsi_mode_flags |= DSI_MODE_FLAG_VRR;
+
 		/* No DMS/VRR when drm pipeline is changing */
 		if (!drm_mode_equal(cur_mode, adjusted_mode) &&
 			(!(dsi_mode.dsi_mode_flags & DSI_MODE_FLAG_VRR)) &&

@@ -169,6 +169,9 @@ struct dsi_display_ext_bridge {
  * @cmdline_topology: Display topology shared from kernel command line.
  * @cmdline_timing:   Display timing shared from kernel command line.
  * @is_tpg_enabled:   TPG state.
+ * @splash_mode_dropped: The first frame asked for another refresh rate than the
+ *                      bootloader set, which can only be programmed afterwards.
+ * @splash_fps_cmd:     Refresh rate command that came before the first frame.
  * @poms_pending;      Flag indicating the pending panel operating mode switch.
  * @ulps_enabled:     ulps state.
  * @clamp_enabled:    clamp state.
@@ -234,6 +237,8 @@ struct dsi_display {
 	int cmdline_topology;
 	int cmdline_timing;
 	bool is_tpg_enabled;
+	bool splash_mode_dropped;
+	u32 splash_fps_cmd;
 	bool poms_pending;
 	bool ulps_enabled;
 	bool clamp_enabled;
@@ -603,6 +608,12 @@ int dsi_pre_clkon_cb(void *priv, enum dsi_clk_type clk_type,
 int dsi_display_unprepare(struct dsi_display *display);
 
 int dsi_display_set_tpg_state(struct dsi_display *display, bool enable);
+
+/**
+ * dsi_display_splash_mode_pending() - mode of the first frame is not programmed yet
+ * @display:           Handle to display.
+ */
+bool dsi_display_splash_mode_pending(struct dsi_display *display);
 
 int dsi_display_clock_gate(struct dsi_display *display, bool enable);
 int dsi_dispaly_static_frame(struct dsi_display *display, bool enable);

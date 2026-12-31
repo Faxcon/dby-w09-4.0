@@ -6951,6 +6951,7 @@ int dsi_display_set_mode(struct dsi_display *display,
 			 u32 flags)
 {
 	int rc = 0;
+	bool dropped = false;
 	struct dsi_display_mode adj_mode;
 	struct dsi_mode_info timing;
         struct lcd_kit_disp_info *d_info = NULL;
@@ -6965,8 +6966,9 @@ int dsi_display_set_mode(struct dsi_display *display,
 	if (display->is_cont_splash_enabled) {
 		if ((display->config.panel_mode == DSI_OP_VIDEO_MODE) &&
 			(mode->dsi_mode_flags & DSI_MODE_FLAG_DMS)) {
-			DSI_INFO("DMS not supported on first frame, force to 60hz\n");
+			DSI_INFO("DMS not supported on first frame, keep the splash timing\n");
 			mode->dsi_mode_flags = 0;
+			dropped = true;
 		}
 	}
 #endif
@@ -7016,9 +7018,31 @@ int dsi_display_set_mode(struct dsi_display *display,
         }
 
 	memcpy(display->panel->cur_mode, &adj_mode, sizeof(adj_mode));
+
+	/*
+	 * The interface keeps the timing of the bootloader during the splash
+	 * handoff, see dsi_display_splash_mode_pending(). Any later mode set
+	 * programs it.
+	 */
+	display->splash_mode_dropped = dropped;
+	if (!dropped)
+		display->splash_fps_cmd = 0;
 error:
 	mutex_unlock(&display->display_lock);
 	return rc;
+}
+
+/**
+ * dsi_display_splash_mode_pending() - the panel still runs with the timing of
+ *	the bootloader although another mode was committed with the first frame
+ * @display:    Pointer to dsi display
+ */
+bool dsi_display_splash_mode_pending(struct dsi_display *display)
+{
+	return display && display->panel && display->splash_mode_dropped &&
+		!display->is_cont_splash_enabled &&
+		display->panel->panel_initialized &&
+		display->panel->dfps_caps.dfps_support;
 }
 
 int dsi_display_set_tpg_state(struct dsi_display *display, bool enable)

@@ -2418,6 +2418,38 @@ static int sde_kms_check_secure_transition(struct msm_kms *kms,
 	return 0;
 }
 
+/*
+ * With the first frame the DSI display keeps the timing of the bootloader. If
+ * user space asked for another refresh rate with it, nothing would program that
+ * rate later: the mode of the state does not change any more. Do it now.
+ */
+static void _sde_kms_check_splash_mode(struct sde_kms *sde_kms,
+		struct drm_atomic_state *state)
+{
+	struct drm_crtc_state *crtc_state;
+	struct dsi_display *display;
+	struct drm_crtc *crtc;
+	int i, j;
+
+	if (!state->allow_modeset || !sde_kms->dsi_displays)
+		return;
+
+	for (i = 0; i < sde_kms->dsi_display_count; i++) {
+		display = sde_kms->dsi_displays[i];
+		if (!dsi_display_splash_mode_pending(display) ||
+				!display->bridge ||
+				!display->bridge->base.encoder)
+			continue;
+
+		for_each_new_crtc_in_state(state, crtc, crtc_state, j) {
+			if (display->bridge->base.encoder->crtc == crtc &&
+					crtc->state->active &&
+					crtc_state->active)
+				crtc_state->mode_changed = true;
+		}
+	}
+}
+
 static int sde_kms_atomic_check(struct msm_kms *kms,
 		struct drm_atomic_state *state)
 {
@@ -2437,6 +2469,8 @@ static int sde_kms_atomic_check(struct msm_kms *kms,
 		ret = -EBUSY;
 		goto end;
 	}
+
+	_sde_kms_check_splash_mode(sde_kms, state);
 
 	ret = drm_atomic_helper_check(dev, state);
 	if (ret)
